@@ -1,0 +1,3145 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+    <!-- ========================================================================== -->
+    <!-- SECTION 01: HEAD & LIBRARIES                                               -->
+    <!-- ========================================================================== -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GTIS Exam - Шалгалт, Хэвлэлт, QR ба Анализын Систем</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .hidden { display: none !important; }
+        @media print {
+            body { background: #fff !important; }
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            .print-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
+        }
+    </style>
+    <!-- END SECTION 01 -->
+</head>
+<body class="min-h-screen text-gray-800 flex flex-col">
+
+    <!-- ========================================================================== -->
+    <!-- SECTION 02: TOAST & GLOBAL MODALS                                          -->
+    <!-- ========================================================================== -->
+    <div id="toast" class="no-print fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl shadow-lg text-white text-xs font-bold"></div>
+
+    <div id="modal-qr" class="no-print fixed inset-0 bg-black/60 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-xl">
+            <h3 id="qr-title" class="text-base font-black text-gray-900 mb-1">QR код</h3>
+            <p class="text-xs text-gray-500 mb-4">Сурагчид утсаараа уншуулж шууд өгнө</p>
+            <div id="qrcode-box" class="flex justify-center my-3 p-3 bg-white border rounded-xl"></div>
+            <input type="text" id="qr-link-input" readonly class="w-full p-2 text-[11px] bg-gray-50 border rounded-lg text-center mb-4">
+            <div class="flex gap-2">
+                <button onclick="copyQrLink()" class="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl text-xs font-bold">Линк хуулах</button>
+                <button onclick="document.getElementById('modal-qr').classList.add('hidden')" class="flex-1 py-2.5 bg-gray-200 text-gray-800 rounded-xl text-xs font-bold">Хаах</button>
+            </div>
+        </div>
+    </div>
+    <!-- END SECTION 02 -->
+
+    <!-- ========================================================================== -->
+    <!-- SECTION 03: STUDENT QR EXAM VIEW                                           -->
+    <!-- ========================================================================== -->
+    <div id="view-student" class="hidden max-w-xl w-full mx-auto p-4 sm:p-6 flex-grow">
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6">
+            <div class="text-center mb-5 pb-4 border-b">
+                <div class="text-xs font-bold text-indigo-600 uppercase tracking-wider mb-1">GTIS Шалгалтын систем</div>
+                <h1 id="stu-exam-title" class="text-xl font-black text-gray-900">Шалгалт ачаалж байна...</h1>
+                <p id="stu-exam-meta" class="text-xs text-gray-500 mt-1"></p>
+            </div>
+            <div id="stu-step-info" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Анги / Бүлэг</label>
+                    <input type="text" id="stu-class" placeholder="Жишээ нь: 10Б" class="w-full p-3 border border-gray-300 rounded-xl text-sm font-semibold">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Овог, нэр</label>
+                    <input type="text" id="stu-name" placeholder="Жишээ нь: Б. Болд" class="w-full p-3 border border-gray-300 rounded-xl text-sm font-semibold">
+                </div>
+                <button onclick="startStudentExam()" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow">
+                    Шалгалт эхлүүлэх
+                </button>
+            </div>
+            <div id="stu-step-quiz" class="hidden space-y-5">
+                <div id="stu-questions-container" class="space-y-4"></div>
+                <button onclick="submitStudentExam()" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow">
+                    Хариулт илгээх & Дүн харах
+                </button>
+            </div>
+            <div id="stu-step-result" class="hidden text-center py-6">
+                <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-check text-3xl"></i>
+                </div>
+                <h2 class="text-lg font-bold text-gray-900">Амжилттай илгээгдлээ!</h2>
+                <div class="text-4xl font-black text-indigo-600 my-3" id="stu-final-score">0 / 0</div>
+                <p class="text-sm font-semibold text-gray-600" id="stu-final-percent">0%</p>
+            </div>
+        </div>
+    </div>
+    <!-- END SECTION 03 -->
+
+    <!-- ========================================================================== -->
+    <!-- SECTION 04: AUTHENTICATION VIEW                                            -->
+    <!-- ========================================================================== -->
+    <div id="view-auth" class="hidden flex-grow flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-lg border border-gray-200 max-w-md w-full p-7">
+            <div class="text-center mb-6">
+                <div class="w-12 h-12 bg-indigo-900 text-white rounded-xl flex items-center justify-center mx-auto mb-3">
+                    <i class="fa-solid fa-chart-pie text-xl"></i>
+                </div>
+                <h1 class="text-xl font-black text-gray-900">GTIS Exam</h1>
+                <p class="text-xs text-gray-500 mt-1">Багшийн шалгалт, хэвлэлт, QR сорил, анализын систем</p>
+            </div>
+            <div class="flex border-b mb-5 text-sm font-bold">
+                <button id="auth-tab-login" onclick="switchAuthTab('login')" class="flex-1 pb-2.5 border-b-2 border-indigo-600 text-indigo-600">Нэвтрэх</button>
+                <button id="auth-tab-reg" onclick="switchAuthTab('reg')" class="flex-1 pb-2.5 border-b-2 border-transparent text-gray-400">Бүртгүүлэх</button>
+            </div>
+            <div class="space-y-3">
+                <div id="auth-name-wrap" class="hidden">
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Багшийн нэр</label>
+                    <input type="text" id="auth-name" placeholder="Овог, нэр" class="w-full p-2.5 border rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Имэйл</label>
+                    <input type="email" id="auth-email" placeholder="name@school.mn" class="w-full p-2.5 border rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1">Нууц үг</label>
+                    <input type="password" id="auth-password" placeholder="••••••••" class="w-full p-2.5 border rounded-xl text-sm">
+                </div>
+                <button id="auth-submit-btn" onclick="handleAuthSubmit()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow mt-2">
+                    Нэвтрэх
+                </button>
+                <p id="auth-error" class="text-xs text-red-600 font-semibold text-center hidden"></p>
+            </div>
+        </div>
+    </div>
+    <!-- END SECTION 04 -->
+
+    <!-- ========================================================================== -->
+    <!-- SECTION 05: MAIN APP SHELL & NAVBAR                                        -->
+    <!-- ========================================================================== -->
+    <div id="view-app" class="hidden flex-grow flex flex-col">
+        <header class="no-print bg-indigo-900 text-white shadow">
+            <div class="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <i class="fa-solid fa-chart-pie text-indigo-300 text-lg"></i>
+                    <span class="font-black text-base tracking-tight whitespace-nowrap">GTIS Exam</span>
+                    <span id="plan-badge" class="hidden sm:inline-block text-[10px] font-bold bg-indigo-700 text-indigo-100 px-2 py-0.5 rounded-full">Багш</span>
+                    <span class="hidden md:inline-flex items-center gap-1 text-[10px] font-semibold bg-emerald-500/20 text-emerald-200 px-2 py-0.5 rounded-full">
+                        <i class="fa-solid fa-cloud-check"></i> Үүлэнд хадгалагдсан
+                    </span>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                    <span id="user-display-name" class="hidden md:inline font-semibold text-indigo-200"></span>
+                    <button onclick="logout()" class="px-3 py-1.5 bg-indigo-800 hover:bg-red-600 rounded-lg font-bold transition whitespace-nowrap">
+                        <i class="fa-solid fa-right-from-bracket"></i> Гарах
+                    </button>
+                </div>
+            </div>
+            <div class="bg-indigo-950 border-t border-indigo-800">
+                <nav class="max-w-7xl mx-auto px-4 flex gap-1 overflow-x-auto py-1.5 text-xs font-bold">
+                    <button onclick="switchMainTab('bank')" id="nav-bank" class="main-nav px-3 py-2 rounded-lg bg-indigo-800 text-white whitespace-nowrap">
+                        <i class="fa-solid fa-folder-open mr-1"></i> Шалгалтын сан
+                    </button>
+                    <button onclick="switchMainTab('entry')" id="nav-entry" class="main-nav px-3 py-2 rounded-lg text-indigo-200 hover:bg-indigo-800 whitespace-nowrap">
+                        <i class="fa-solid fa-clipboard-check mr-1"></i> Хариултын бүртгэл
+                    </button>
+                    <button onclick="switchMainTab('analytics')" id="nav-analytics" class="main-nav px-3 py-2 rounded-lg text-indigo-200 hover:bg-indigo-800 whitespace-nowrap">
+                        <i class="fa-solid fa-chart-column mr-1"></i> Үр дүнгийн шинжилгээ
+                    </button>
+                    <button onclick="switchMainTab('vocab')" id="nav-vocab" class="main-nav px-3 py-2 rounded-lg text-indigo-200 hover:bg-indigo-800 whitespace-nowrap">
+                        <i class="fa-solid fa-book mr-1"></i> Нэр томъёоны сорил
+                    </button>
+                    <button onclick="switchMainTab('help')" id="nav-help" class="main-nav px-3 py-2 rounded-lg text-indigo-200 hover:bg-indigo-800 whitespace-nowrap">
+                        <i class="fa-solid fa-circle-question mr-1"></i> Тусламж
+                    </button>
+                    <button onclick="switchMainTab('admin')" id="nav-admin" class="main-nav px-3 py-2 rounded-lg text-amber-300 hover:bg-indigo-800 whitespace-nowrap hidden">
+                        <i class="fa-solid fa-shield-halved mr-1"></i> Админ
+                    </button>
+                </nav>
+            </div>
+        </header>
+
+        <main class="max-w-7xl w-full mx-auto p-4 sm:p-6 flex-grow">
+
+            <!-- ================================================================== -->
+            <!-- SECTION 06: TAB 1 - ШАЛГАЛТЫН САН (BANK)                           -->
+            <!-- ================================================================== -->
+            <section id="tab-bank" class="main-tab no-print">
+                <div class="flex flex-col md:flex-row gap-5">
+                    <aside class="md:w-56 flex-shrink-0">
+                        <div class="bg-white rounded-2xl border border-gray-200 p-2 space-y-1 text-xs font-bold shadow-sm">
+                            <button onclick="switchBankSub('list')" id="sub-bank-list" class="bank-sub w-full text-left px-3 py-2.5 rounded-xl bg-indigo-50 text-indigo-700">
+                                <i class="fa-solid fa-list w-5"></i> Миний шалгалтууд
+                            </button>
+                            <button onclick="switchBankSub('material')" id="sub-bank-material" class="bank-sub w-full text-left px-3 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50">
+                                <i class="fa-solid fa-pen-to-square w-5"></i> Шалгалтын материал
+                            </button>
+                            <button onclick="switchBankSub('sheet')" id="sub-bank-sheet" class="bank-sub w-full text-left px-3 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50">
+                                <i class="fa-solid fa-print w-5"></i> Хариултын хуудас
+                            </button>
+                            <button onclick="switchBankSub('classes')" id="sub-bank-classes" class="bank-sub w-full text-left px-3 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50">
+                                <i class="fa-solid fa-users w-5"></i> Ангиуд, нэрс
+                            </button>
+                        </div>
+                    </aside>
+
+                    <div class="flex-grow min-w-0">
+                        <!-- 06.1 Миний шалгалтууд -->
+                        <div id="bank-pane-list" class="bank-pane">
+                            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+                                <div>
+                                    <h2 class="text-lg font-black text-gray-900">Миний шалгалтууд</h2>
+                                    <p class="text-xs text-gray-500">Шалгалт бүр асуулт, хариулт, анализынхаа хамт үүлэнд хадгалагдана.</p>
+                                </div>
+                                <button onclick="switchBankSub('material')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow">
+                                    + Шинэ шалгалт
+                                </button>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 mb-4">
+                                <input type="text" id="exam-search" oninput="renderExamsGrid()" placeholder="Шалгалт хайх..." class="p-2 border border-gray-300 rounded-xl text-xs bg-white w-full sm:w-64">
+                                <div id="exam-grade-filters" class="flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
+                            </div>
+                            <div id="exams-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+                        </div>
+
+                        <!-- 06.2 Шалгалтын материал (I-III хэсэг, 1-4 хувилбар) -->
+                        <div id="bank-pane-material" class="bank-pane hidden">
+                            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+                                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
+                                    <h2 class="text-base font-black text-gray-900">Шинэ шалгалтын материал үүсгэх</h2>
+                                    <label class="inline-flex items-center gap-2 text-xs font-bold text-indigo-700 bg-indigo-50 px-3 py-1.5 rounded-xl border border-indigo-200 cursor-pointer">
+                                        <input type="checkbox" id="new-exam-shuffle" checked class="w-3.5 h-3.5 text-indigo-600 rounded">
+                                        Асуулт/хариултын байр хольж хувилбар үүсгэх
+                                    </label>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4 text-xs">
+                                    <div class="sm:col-span-2">
+                                        <label class="block font-bold text-gray-600 mb-1">Шалгалтын нэр</label>
+                                        <input type="text" id="new-exam-title" placeholder="Жнь: Waves & Electricity (IGCSE 0625)" class="w-full p-2.5 border rounded-xl text-sm">
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">Ангийн түвшин</label>
+                                        <select id="new-exam-grade" class="w-full p-2.5 border rounded-xl text-sm font-bold bg-white">
+                                            <option value="6">6-р анги</option>
+                                            <option value="7">7-р анги</option>
+                                            <option value="8">8-р анги</option>
+                                            <option value="9">9-р анги</option>
+                                            <option value="10" selected>10-р анги</option>
+                                            <option value="11">11-р анги</option>
+                                            <option value="12">12-р анги</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">Огноо</label>
+                                        <input type="date" id="new-exam-date" class="w-full p-2.5 border rounded-xl text-sm">
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5 p-3.5 bg-gray-50 border rounded-xl text-xs">
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">Хувилбар (1–4)</label>
+                                        <select id="new-exam-variants" class="w-full p-2 border rounded-lg bg-white font-bold">
+                                            <option value="1">1</option>
+                                            <option value="2">2</option>
+                                            <option value="3">3</option>
+                                            <option value="4">4</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">I хэсэг: сонголт</label>
+                                        <select id="new-part1-opts" onchange="togglePart1OptionsE()" class="w-full p-2 border rounded-lg bg-white font-bold">
+                                            <option value="4">4 (A–D)</option>
+                                            <option value="5">5 (A–E)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">II хэсэг: ЭЕШ (2.1, 2.2...)</label>
+                                        <input type="number" id="new-part2-count" value="0" min="0" max="10" oninput="renderPart2Fields()" class="w-full p-2 border rounded-lg bg-white font-bold">
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">III хэсэг: Задгай</label>
+                                        <input type="number" id="new-part3-count" value="0" min="0" max="20" oninput="renderPart3Fields()" class="w-full p-2 border rounded-lg bg-white font-bold">
+                                    </div>
+                                </div>
+
+                                <div class="mb-4">
+                                    <div class="flex justify-between items-center mb-2">
+                                        <h3 class="text-xs font-black text-gray-800 uppercase">I хэсэг: Сонгох тест</h3>
+                                        <button type="button" onclick="addMcqField()" class="px-3 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold">
+                                            + Асуулт нэмэх
+                                        </button>
+                                    </div>
+                                    <div id="mcq-list" class="space-y-3"></div>
+                                </div>
+
+                                <!-- II ХЭСЭГ: ЭЕШ (2.1, 2.2...) -->
+                                <div id="part2-section" class="mb-5 hidden">
+                                    <h3 class="text-xs font-black text-gray-800 uppercase mb-2">II хэсэг: ЭЕШ (a–h, 0–9 цифр)</h3>
+                                    <div id="part2-list" class="space-y-3"></div>
+                                </div>
+
+                                <!-- III ХЭСЭГ: ЗАДГАЙ -->
+                                <div id="part3-section" class="mb-5 hidden">
+                                    <h3 class="text-xs font-black text-gray-800 uppercase mb-2">III хэсэг: Задгай даалгавар</h3>
+                                    <div id="part3-list" class="space-y-3"></div>
+                                </div>
+
+                                <button onclick="saveNewExam()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow">
+                                    Үүлэнд хадгалах & QR үүсгэх
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 06.3 Хариултын хуудас (OMR) -->
+                        <div id="bank-pane-sheet" class="bank-pane hidden">
+                            <div class="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
+                                <div>
+                                    <h2 class="text-base font-black text-gray-900">Хариултын хуудас хэвлэх (OMR)</h2>
+                                    <p class="text-xs text-gray-500 mt-1">4 булангийн хар маркертай, Хувилбар (A–D), Анги (6–12), Бүлэг (А–Ё), Код(1), Код(2)-той стандарт хуудас.</p>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">Шалгалт</label>
+                                        <select id="sheet-exam-select" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">Хэвлэх горим</label>
+                                        <select id="sheet-mode" onchange="toggleSheetClassSelect()" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50">
+                                            <option value="blank">Бүгдийг хоосон (сурагч өөрөө будна)</option>
+                                            <option value="prefill">Нэртэй / Автомат будсан (зөвхөн хувилбар)</option>
+                                        </select>
+                                    </div>
+                                    <div id="sheet-class-wrap" class="hidden">
+                                        <label class="block font-bold text-gray-600 mb-1">Аль ангийн сурагчдаар?</label>
+                                        <select id="sheet-class-select" class="w-full p-2.5 border rounded-xl font-bold bg-indigo-50 border-indigo-200"></select>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs p-3.5 bg-gray-50 border rounded-xl">
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">1 A4 цаасанд</label>
+                                        <select id="sheet-per-page" class="w-full p-2 border rounded-lg bg-white font-bold">
+                                            <option value="1">1 хуудас (Бүтэн A4)</option>
+                                            <option value="2">2 хуудас (Цаас хэмнэх)</option>
+                                            <option value="4">4 хуудас (Жижиг сорил)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">I хэсгийн сонголт</label>
+                                        <select id="sheet-part1-opts" class="w-full p-2 border rounded-lg bg-white font-bold">
+                                            <option value="4">4 (A–D)</option>
+                                            <option value="5">5 (A–E)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">II хэсэг (ЭЕШ тоо)</label>
+                                        <input type="number" id="sheet-part2-count" value="0" min="0" max="4" class="w-full p-2 border rounded-lg bg-white font-bold">
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">Хоосон үеийн хувь</label>
+                                        <input type="number" id="sheet-blank-count" value="1" min="1" max="40" class="w-full p-2 border rounded-lg bg-white font-bold">
+                                    </div>
+                                </div>
+
+                                <button type="button" onclick="printOmrSheet()" class="w-full py-3 bg-gray-900 hover:bg-black text-white rounded-xl text-sm font-bold shadow">
+                                    <i class="fa-solid fa-print mr-2"></i> Хариултын хуудас хэвлэх (PDF / Хэвлэгч)
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 06.4 Ангиуд, нэрс (Supabase Cloud) -->
+                        <div id="bank-pane-classes" class="bank-pane hidden">
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                                <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                                    <h3 class="text-sm font-black text-gray-900 mb-3">Шинэ анги үүсгэх (Үүлэнд)</h3>
+                                    <label class="block text-xs font-bold text-gray-600 mb-1">Ангийн нэр (10b, 10б → 10Б)</label>
+                                    <input type="text" id="cls-name-input" placeholder="Жнь: 10б" class="w-full p-2.5 border rounded-xl text-sm mb-3">
+                                    <label class="block text-xs font-bold text-gray-600 mb-1">Сурагчдын нэрс (мөр бүрт нэг нэр)</label>
+                                    <textarea id="cls-students-input" rows="8" placeholder="Азжаргал&#10;Алтанхуяг&#10;Амархүү" class="w-full p-2.5 border rounded-xl text-xs mb-3"></textarea>
+                                    <button onclick="saveClassToCloud()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold">
+                                        Анги хадгалах
+                                    </button>
+                                </div>
+                                <div class="lg:col-span-2 bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                                    <div class="flex justify-between items-center mb-3">
+                                        <h3 class="text-sm font-black text-gray-900">Бүртгэгдсэн ангиуд (Supabase)</h3>
+                                        <button onclick="loadClassesFromCloud()" class="text-xs font-bold text-indigo-600 hover:underline">
+                                            <i class="fa-solid fa-rotate"></i> Шинэчлэх
+                                        </button>
+                                    </div>
+                                    <div id="classes-list" class="space-y-3 text-xs"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- END SECTION 06 -->
+
+            <!-- ================================================================== -->
+            <!-- SECTION 07: TAB 2 - ХАРИУЛТЫН БҮРТГЭЛ                              -->
+            <!-- ================================================================== -->
+            <section id="tab-entry" class="main-tab hidden no-print">
+                <div class="flex flex-col md:flex-row gap-5">
+                    <aside class="md:w-52 flex-shrink-0">
+                        <div class="bg-white rounded-2xl border border-gray-200 p-2 space-y-1 text-xs font-bold shadow-sm">
+                            <button onclick="switchEntrySub('manual')" id="sub-entry-manual" class="entry-sub w-full text-left px-3 py-2.5 rounded-xl bg-indigo-50 text-indigo-700">
+                                <i class="fa-solid fa-keyboard w-5"></i> Гараар бөглөх
+                            </button>
+                            <button onclick="switchEntrySub('omr')" id="sub-entry-omr" class="entry-sub w-full text-left px-3 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50">
+                                <i class="fa-solid fa-camera w-5"></i> Зургаас унших
+                            </button>
+                            <button onclick="switchEntrySub('list')" id="sub-entry-list" class="entry-sub w-full text-left px-3 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50">
+                                <i class="fa-solid fa-clipboard-list w-5"></i> Оруулсан сурагчид
+                            </button>
+                        </div>
+                    </aside>
+
+                    <div class="flex-grow min-w-0 space-y-4">
+                        <!-- 07.1 Гараар бөглөх -->
+                        <div id="entry-pane-manual" class="entry-pane space-y-4">
+                            <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+                                    <div>
+                                        <h2 class="text-base font-black text-gray-900">Сурагчдын шалгалтын бүртгэл ба явц</h2>
+                                        <p class="text-xs text-gray-500">Ногоон карттай сурагчийн хариулт орсон. Дарвал засаж болно.</p>
+                                    </div>
+                                    <div class="w-full sm:w-52">
+                                        <div class="flex justify-between text-[11px] font-bold text-gray-600 mb-1">
+                                            <span>Явц</span>
+                                            <span id="entry-progress-text">0 / 0 (0%)</span>
+                                        </div>
+                                        <div class="w-full h-2.5 bg-gray-200 rounded-full overflow-hidden">
+                                            <div id="entry-progress-bar" class="h-full bg-emerald-500 transition-all" style="width: 0%"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 text-xs">
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">Шалгалт</label>
+                                        <select id="entry-exam-select" onchange="loadEntrySubmissions()" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">Анги</label>
+                                        <select id="entry-class-select" onchange="renderEntryStudents()" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">Хайлт</label>
+                                        <input type="text" id="entry-search" oninput="renderEntryStudents()" placeholder="Сурагч, дугаараар шүүх..." class="w-full p-2.5 border rounded-xl bg-white">
+                                    </div>
+                                </div>
+
+                                <div class="flex flex-wrap gap-1.5 mb-3 text-[11px] font-bold">
+                                    <button onclick="setEntryFilter('all')" id="ef-all" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white">Бүгд</button>
+                                    <button onclick="setEntryFilter('todo')" id="ef-todo" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700">Бөглөгдөөгүй</button>
+                                    <button onclick="setEntryFilter('done')" id="ef-done" class="px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700">Бөглөгдсөн</button>
+                                </div>
+
+                                <div id="entry-students-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2"></div>
+                            </div>
+
+                            <!-- Сонгосон сурагчийн хариулт бөглөх самбар (I, II, III хэсэг) -->
+                            <div id="entry-answer-panel" class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hidden space-y-5">
+                                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b">
+                                    <div>
+                                        <span class="text-[11px] font-bold text-indigo-600 uppercase">Идэвхтэй сурагч</span>
+                                        <h3 id="entry-active-student-title" class="text-base font-black text-gray-900">-</h3>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 text-xs font-bold">
+                                        <span class="text-gray-500 mr-1">Хувилбар:</span>
+                                        <button type="button" onclick="setEntryVariant('А')" id="ev-А" class="ev-btn px-3 py-1.5 rounded-lg bg-indigo-600 text-white">А</button>
+                                        <button type="button" onclick="setEntryVariant('Б')" id="ev-Б" class="ev-btn px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700">Б</button>
+                                        <button type="button" onclick="setEntryVariant('В')" id="ev-В" class="ev-btn px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700">В</button>
+                                        <button type="button" onclick="setEntryVariant('Г')" id="ev-Г" class="ev-btn px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700">Г</button>
+                                    </div>
+                                </div>
+
+                                <div id="entry-part1-wrap">
+                                    <h4 class="text-xs font-black text-gray-700 uppercase mb-2">I хэсэг: Сонгох тест</h4>
+                                    <div id="entry-part1-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+                                </div>
+
+                                <div id="entry-part2-wrap" class="hidden">
+                                    <h4 class="text-xs font-black text-indigo-700 uppercase mb-2">II хэсэг: ЭЕШ (a–h, 0–9 цифр)</h4>
+                                    <div id="entry-part2-grid" class="space-y-3"></div>
+                                </div>
+
+                                <div id="entry-part3-wrap" class="hidden">
+                                    <h4 class="text-xs font-black text-amber-700 uppercase mb-2">III хэсэг: Задгай даалгаврын оноо</h4>
+                                    <div id="entry-part3-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+                                </div>
+
+                                <div class="flex flex-wrap gap-2 pt-3 border-t">
+                                    <button type="button" onclick="saveStudentEntry()" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow">
+                                        <i class="fa-solid fa-check mr-1"></i> Хадгалаад дараагийн сурагч руу
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 07.2 Зургаас унших (OMR - Автомат маркер танилттай) -->
+                        <div id="entry-pane-omr" class="entry-pane hidden bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
+                            <div>
+                                <h2 class="text-base font-black text-gray-900">Зургаас унших (OMR — Автомат)</h2>
+                                <p class="text-xs text-gray-500 mt-1">4 булангийн хар маркер бүрэн харагдах гэгээлэг зураг дарж оруулна. Систем автоматаар Хувилбар, Код, Хариултыг танина.</p>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+                                <div>
+                                    <label class="block font-bold text-gray-600 mb-1">Шалгалт</label>
+                                    <select id="omr-exam-select" onchange="syncOmrSelectors()" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-gray-600 mb-1">Анги</label>
+                                    <select id="omr-class-select" onchange="syncOmrStudents()" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-gray-600 mb-1">Сурагч</label>
+                                    <select id="omr-student-select" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-gray-600 mb-1">Хувилбар</label>
+                                    <select id="omr-variant-select" class="w-full p-2.5 border rounded-xl font-bold bg-indigo-50 border-indigo-200">
+                                        <option value="A">A хувилбар</option>
+                                        <option value="B">B хувилбар</option>
+                                        <option value="C">C хувилбар</option>
+                                        <option value="D">D хувилбар</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-3">
+                                <button type="button" onclick="startLiveOmrCamera()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow">
+                                    <i class="fa-solid fa-video mr-1"></i> Амьд камер нээж скан хийх
+                                </button>
+                                <label class="cursor-pointer px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold border border-slate-300">
+                                    <i class="fa-solid fa-image mr-1"></i> Зураг сонгох
+                                    <input type="file" id="omr-file-input" accept="image/*" onchange="handleOmrImage(event)" class="hidden">
+                                </label>
+                                <button type="button" onclick="runOmrAutoScan()" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold shadow">
+                                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Дахин автоматаар унших
+                                </button>
+                                <span id="omr-status" class="text-xs font-semibold text-gray-500">Камер нээгээгүй байна.</span>
+                            </div>
+
+                            <!-- Амьд камерын цонх -->
+                            <div id="omr-live-box" class="hidden relative rounded-2xl overflow-hidden bg-black border-2 border-indigo-500">
+                                <video id="omr-video" autoplay playsinline muted class="w-full max-h-[380px] object-cover"></video>
+                                <div class="pointer-events-none absolute inset-4 border-2 border-dashed border-emerald-400/90 rounded-xl flex items-start justify-center pt-2">
+                                    <span class="bg-black/60 text-emerald-300 text-[11px] font-bold px-2.5 py-1 rounded-full">4 хар маркерийг хүрээнд багтаана уу</span>
+                                </div>
+                                <div class="absolute bottom-3 left-0 right-0 flex justify-center gap-3 px-4">
+                                    <button type="button" onclick="captureLiveOmrFrame()" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-lg">
+                                        <i class="fa-solid fa-qrcode mr-1"></i> Одоо скан хийх
+                                    </button>
+                                    <button type="button" onclick="stopLiveOmrCamera()" class="px-4 py-2.5 bg-red-600/90 hover:bg-red-700 text-white rounded-xl text-xs font-bold shadow-lg">
+                                        Хаах
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                <div class="border rounded-xl p-2 bg-gray-50 flex items-center justify-center min-h-[240px]">
+                                    <canvas id="omr-canvas" class="max-w-full max-h-[380px] rounded-lg"></canvas>
+                                </div>
+                                <div class="border rounded-xl p-4 bg-gray-50 space-y-3 text-xs">
+                                    <div class="flex justify-between items-center">
+                                        <h3 class="font-bold text-gray-800">Уншсан хариултууд (шалгаад хадгална)</h3>
+                                        <span id="omr-scan-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]">4 маркер олдлоо</span>
+                                    </div>
+                                    <div id="omr-detected-grid" class="grid grid-cols-2 gap-2 max-h-[260px] overflow-y-auto">
+                                        <div class="col-span-2 text-gray-400">Зураг оруулсны дараа автоматаар уншигдаж энд гарч ирнэ.</div>
+                                    </div>
+                                    <button type="button" onclick="saveOmrSubmission()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">
+                                        <i class="fa-solid fa-check mr-1"></i> Supabase руу хадгалах
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="entry-pane-omr" class="entry-pane hidden bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
+                            <div>
+                                <h2 class="text-base font-black text-gray-900">Зургаас унших (OMR)</h2>
+                                <p class="text-xs text-gray-500 mt-1">Утсаараа хариултын хуудасны зураг дарж эсвэл файлаас оруулна. (4 булангийн хар маркер бүрэн харагдах ёстой.)</p>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                                <div>
+                                    <label class="block font-bold text-gray-600 mb-1">Шалгалт</label>
+                                    <select id="omr-exam-select" onchange="syncOmrSelectors()" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-gray-600 mb-1">Анги</label>
+                                    <select id="omr-class-select" onchange="syncOmrStudents()" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-gray-600 mb-1">Сурагч</label>
+                                    <select id="omr-student-select" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <label class="cursor-pointer px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow">
+                                    <i class="fa-solid fa-camera mr-1"></i> Камераар авах / Зураг сонгох
+                                    <input type="file" id="omr-file-input" accept="image/*" capture="environment" onchange="handleOmrImage(event)" class="hidden">
+                                </label>
+                                <span id="omr-status" class="text-xs font-semibold text-gray-500">Зураг сонгоогүй байна.</span>
+                            </div>
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                <div class="border rounded-xl p-2 bg-gray-50 flex items-center justify-center min-h-[220px]">
+                                    <canvas id="omr-canvas" class="max-w-full max-h-[360px] rounded-lg"></canvas>
+                                </div>
+                                <div class="border rounded-xl p-4 bg-gray-50 space-y-3 text-xs">
+                                    <h3 class="font-bold text-gray-800">Уншсан хариултууд (шалгаад хадгална)</h3>
+                                    <div id="omr-detected-grid" class="grid grid-cols-2 gap-2 max-h-[260px] overflow-y-auto">
+                                        <div class="col-span-2 text-gray-400">Зураг оруулсны дараа энд хариултууд гарч ирнэ.</div>
+                                    </div>
+                                    <button type="button" onclick="saveOmrSubmission()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">
+                                        <i class="fa-solid fa-check mr-1"></i> Supabase руу хадгалах
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 07.3 Оруулсан сурагчид -->
+                        <div id="entry-pane-list" class="entry-pane hidden bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                            <h2 class="text-base font-black text-gray-900 mb-3">Оруулсан сурагчдын жагсаалт</h2>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-xs text-left">
+                                    <thead class="bg-gray-50 uppercase text-gray-600 border-b">
+                                        <tr>
+                                            <th class="p-2">Анги</th>
+                                            <th class="p-2">Сурагч</th>
+                                            <th class="p-2 text-center">Хувилбар</th>
+                                            <th class="p-2 text-center">Оноо</th>
+                                            <th class="p-2 text-center">%</th>
+                                            <th class="p-2 text-center">Эх сурвалж</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="entry-submissions-tbody" class="divide-y"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- END SECTION 07 -->
+
+
+            <!-- ================================================================== -->
+            <!-- SECTION 08: TAB 3 - ҮР ДҮНГИЙН ШИНЖИЛГЭЭ                           -->
+            <!-- ================================================================== -->
+            <section id="tab-analytics" class="main-tab hidden no-print space-y-5">
+                <!-- Шүүлтүүр ба Экспорт -->
+                <div class="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-2 w-full lg:w-auto text-xs">
+                        <select id="an-exam-select" onchange="loadAnalyticsData()" class="p-2.5 border rounded-xl font-bold bg-gray-50 min-w-[200px]"></select>
+                        <select id="an-class-filter" onchange="renderAnalytics()" class="p-2.5 border rounded-xl font-bold bg-gray-50">
+                            <option value="ALL">Бүх анги</option>
+                        </select>
+                        <select id="an-variant-filter" onchange="renderAnalytics()" class="p-2.5 border rounded-xl font-bold bg-gray-50">
+                            <option value="ALL">Бүх хувилбар</option>
+                            <option value="А">А хувилбар</option>
+                            <option value="Б">Б хувилбар</option>
+                            <option value="В">В хувилбар</option>
+                            <option value="Г">Г хувилбар</option>
+                        </select>
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-xs font-bold">
+                        <button type="button" onclick="loadAnalyticsData()" class="px-3 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl">
+                            <i class="fa-solid fa-rotate mr-1"></i> Шинэчлэх
+                        </button>
+                        <button type="button" onclick="exportAnalyticsCSV()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
+                            <button type="button" onclick="exportAnalyticsWord()" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl">
+                            <i class="fa-solid fa-file-word mr-1"></i> Word
+                        </button>
+                        <button type="button" onclick="exportAnalyticsSlides()" class="px-3 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl">
+                            <i class="fa-solid fa-file-powerpoint mr-1"></i> PowerPoint
+                        </button>
+<i class="fa-solid fa-file-excel mr-1"></i> Excel / CSV
+
+                        </button>
+                        <button type="button" onclick="window.print()" class="px-3 py-2 bg-gray-800 hover:bg-black text-white rounded-xl">
+                            <i class="fa-solid fa-print mr-1"></i> Хэвлэх
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4 үндсэн карт -->
+                <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                        <div class="text-[11px] font-bold text-gray-400 uppercase">Оролцсон сурагч</div>
+                        <div id="an-kpi-count" class="text-3xl font-black text-gray-900 mt-1">0</div>
+                        <div id="an-kpi-count-sub" class="text-[11px] text-gray-500 mt-1">Нийт бүртгэлээс</div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                        <div class="text-[11px] font-bold text-gray-400 uppercase">Дундаж гүйцэтгэл</div>
+                        <div id="an-kpi-avg" class="text-3xl font-black text-indigo-600 mt-1">0%</div>
+                        <div id="an-kpi-avg-sub" class="text-[11px] text-gray-500 mt-1">Дээд / Доод оноо</div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                        <div class="text-[11px] font-bold text-gray-400 uppercase">Амжилт (60%+)</div>
+                        <div id="an-kpi-pass" class="text-3xl font-black text-emerald-600 mt-1">0%</div>
+                        <div id="an-kpi-pass-sub" class="text-[11px] text-gray-500 mt-1">0 сурагч</div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                        <div class="text-[11px] font-bold text-gray-400 uppercase">Чанар (80%+)</div>
+                        <div id="an-kpi-qual" class="text-3xl font-black text-amber-600 mt-1">0%</div>
+                        <div id="an-kpi-qual-sub" class="text-[11px] text-gray-500 mt-1">0 сурагч</div>
+                    </div>
+                </div>
+
+                <!-- 3 онцлох карт -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                    <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4">
+                        <div class="font-bold text-emerald-800 mb-1"><i class="fa-solid fa-circle-check mr-1"></i> Хамгийн сайн эзэмшсэн</div>
+                        <div id="an-best-q" class="font-semibold text-emerald-900">Өгөгдөл алга</div>
+                    </div>
+                    <div class="bg-red-50 border border-red-200 rounded-2xl p-4">
+                        <div class="font-bold text-red-800 mb-1"><i class="fa-solid fa-triangle-exclamation mr-1"></i> Цаашид анхаарах (&lt;50%)</div>
+                        <div id="an-weak-q" class="font-semibold text-red-900">Өгөгдөл алга</div>
+                    </div>
+                    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4">
+                        <div class="font-bold text-amber-800 mb-1"><i class="fa-solid fa-trophy mr-1"></i> Шилдэг сурагчид (90%+)</div>
+                        <div id="an-top-stu" class="font-semibold text-amber-900">Өгөгдөл алга</div>
+                    </div>
+                </div>
+
+                <!-- График & Дүнгийн хүснэгт -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                        <h3 class="text-sm font-black text-gray-900 mb-3">Асуулт тус бүрийн гүйцэтгэл (%)</h3>
+                        <div class="h-64"><canvas id="an-chart"></canvas></div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm overflow-x-auto">
+                        <h3 class="text-sm font-black text-gray-900 mb-3">Сурагчдын дүнгийн хүснэгт</h3>
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-gray-50 uppercase text-gray-600 border-b">
+                                <tr>
+                                    <th class="p-2">#</th>
+                                    <th class="p-2">Анги</th>
+                                    <th class="p-2">Сурагч</th>
+                                    <th class="p-2 text-center">Хувилбар</th>
+                                    <th class="p-2 text-center">Оноо</th>
+                                    <th class="p-2 text-center">%</th>
+                                </tr>
+                            </thead>
+                            <tbody id="an-table-body" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            <!-- END SECTION 08 -->
+            
+            <!-- ================================================================== -->
+            <!-- SECTION 10: TAB 4 - НЭР ТОМЪЁОНЫ СОРИЛ                            -->
+            <!-- ================================================================== -->
+            <section id="tab-vocab" class="main-tab hidden no-print space-y-5">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                    <!-- Зүүн тал: Шинэ нэр томъёоны сорил үүсгэх -->
+                    <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
+                        <h2 class="text-base font-black text-gray-900">Шинэ нэр томъёоны сорил</h2>
+                        <p class="text-[11px] text-gray-500">Мөр бүрт <strong>Нэр томъёо - Тодорхойлолт</strong> гэж бичнэ. Систем өөрөө 4 сонголттой тест болгон QR гаргана.</p>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-1">Сорилын нэр</label>
+                            <input type="text" id="vocab-title" placeholder="Жнь: Дулааны физик — 10-р анги" class="w-full p-2.5 border rounded-xl text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-600 mb-1">Нэр томъёонууд (дор хаяж 4 мөр)</label>
+                            <textarea id="vocab-lines" rows="8" placeholder="Хурд - Нэгж хугацаанд туулсан зам&#10;Хурдатгал - Хурдны өөрчлөлтийн хурд&#10;Масс - Биеийн инерцийн хэмжээ&#10;Хүч - Биеийн хөдөлгөөнийг өөрчлөх үйлчлэл" class="w-full p-2.5 border rounded-xl text-xs"></textarea>
+                        </div>
+                        <button type="button" onclick="saveVocabQuiz()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow">
+                            <i class="fa-solid fa-qrcode mr-1"></i> Сорил үүсгэх & QR гаргах
+                        </button>
+                    </div>
+
+                    <!-- Баруун тал: Live самбар -->
+                    <div class="lg:col-span-2 bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                            <div>
+                                <h2 class="text-base font-black text-gray-900">Шууд дүнгийн самбар (Live)</h2>
+                                <p class="text-[11px] text-gray-500">10 секунд тутамд автоматаар шинэчлэгдэнэ.</p>
+                            </div>
+                            <div class="flex items-center gap-2 text-xs">
+                                <select id="vocab-exam-select" onchange="loadVocabLive()" class="p-2 border rounded-xl font-bold bg-gray-50 min-w-[180px]"></select>
+                                <button type="button" onclick="openSelectedVocabQr()" class="px-3 py-2 bg-indigo-600 text-white rounded-xl font-bold">
+                                    <i class="fa-solid fa-qrcode"></i> QR
+                                </button>
+                                <button type="button" onclick="loadVocabLive()" class="px-3 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl font-bold">
+                                    <i class="fa-solid fa-rotate"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 text-xs">
+                            <span id="vocab-live-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-bold">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Live: идэвхтэй
+                            </span>
+                            <span id="vocab-live-stats" class="font-semibold text-gray-600">0 сурагч өгсөн</span>
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-gray-50 uppercase text-gray-600 border-b">
+                                    <tr>
+                                        <th class="p-2">#</th>
+                                        <th class="p-2">Анги</th>
+                                        <th class="p-2">Сурагч</th>
+                                        <th class="p-2 text-center">Оноо</th>
+                                        <th class="p-2 text-center">%</th>
+                                        <th class="p-2 text-right">Огноо / Цаг</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="vocab-live-tbody" class="divide-y"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <!-- END SECTION 10 -->
+
+            <!-- ================================================================== -->
+            <!-- SECTION 11: TAB 5 - ТУСЛАМЖ & АДМИН                                -->
+            <!-- ================================================================== -->
+            <section id="tab-help" class="main-tab hidden no-print">
+                <!-- ЭХЛЭХ АЛХАМ (Нэгтгэсэн) -->
+    <div class="bg-blue-50 rounded-xl p-3.5 border border-blue-200 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6 text-xs text-blue-950">
+        <div class="font-black uppercase flex items-center gap-1.5 shrink-0 text-blue-700">
+            <i class="fa-solid fa-play"></i> Эхлэх дараалал:
+        </div>
+        <div class="flex flex-wrap gap-x-6 gap-y-1">
+            <span><strong>1.</strong> <strong>Шалгалтын сан → Ангиуд, нэрс</strong> хэсгээс анги болон сурагчдаа үүлэнд бүртгэнэ.</span>
+            <span><strong>2.</strong> <strong>Шалгалтын материал</strong> хэсэгт шалгалтаа үүсгээд QR код эсвэл хэвлэх хуудсаа авна.</span>
+        </div>
+    </div>
+<!-- ==================== ТУСЛАМЖ БА ЗААВАР (OMR, ХЭВЛЭХ, ЗАДГАЙ) ==================== -->
+<div class="bg-white rounded-2xl border border-indigo-100 p-6 shadow-sm space-y-5 text-sm text-gray-700">
+    <div class="flex items-center gap-2 border-b pb-3">
+        <i class="fa-solid fa-circle-question text-indigo-600 text-lg"></i>
+        <h2 class="text-base font-black text-gray-900">Хэрэглэх заавар (Хэвлэх, OMR унших, Задгай засах)</h2>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- 1. Хэвлэх -->
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2">
+            <h3 class="font-black text-gray-900 text-xs uppercase flex items-center gap-1.5">
+                <i class="fa-solid fa-print text-indigo-600"></i> 1. Хариултын хуудас хэвлэх (Цаас хэмнэх)
+            </h3>
+            <ul class="list-disc pl-4 space-y-1 text-xs leading-relaxed">
+                <li><strong> A4 цаасанд 1 хувь (A4):</strong> Олон асуулттай, II + III (задгай бодолттой) бүрэн шалгалтад тохиромжтой.</li>
+		<li><strong> A4 цаасанд 2 хувь (A5):</strong> 16–30 асуулттай эсвэл II хэсэгтэй (ЭЕШ) шалгалтад тохиромжтой.</li>
+		<li><strong> A4 цаасанд 4 хувь (A6):</strong> 10–15 асуулттай, зөвхөн I хэсэгтэй (II хэсэггүй) богино сорилд хамгийн тохиромжтой.</li>
+                
+                
+                <li><strong>Chrome Print тохиргоо:</strong> <code>Pages per sheet: 1</code>, <code>Margins: None</code> болгоод хэвлэнэ. Апп өөрөө цаасыг дүүргэнэ.</li>
+            </ul>
+        </div>
+
+        <!-- 2. Камераар унших -->
+        <div class="bg-emerald-50 rounded-xl p-4 border border-emerald-200 space-y-2">
+            <h3 class="font-black text-emerald-950 text-xs uppercase flex items-center gap-1.5">
+                <i class="fa-solid fa-camera text-emerald-600"></i> 2. Камераар автоматаар унших (OMR)
+            </h3>
+            <ul class="list-disc pl-4 space-y-1 text-xs leading-relaxed">
+                <li>4 булангийн <strong>хар дөрвөлжин маркер</strong> бүтэн харагдах, сүүдэр багатай, эгц дээрээс нь авсан зураг оруулна.</li>
+                <li>Систем өөрөө <strong>Хувилбар, Анги, Код(1)(2)</strong> болон <strong>I, II хэсгийн</strong> хариултыг таньж, сурагчийн нэрийг <strong>ногоон өнгөөр</strong> харуулна.</li>
+                <li>Хэрэв хүүхэд кодоо буруу будаж <strong>бичсэн нэртэй нь зөрвөл</strong> дээрх сонголтоос гараар 1 дарж засаад хадгална.</li>
+                <li>Хуудас A6 (4 хувь) болж жижгэрсэн ч <strong>маркерын харьцаагаар</strong> уншдаг тул ойртуулаад дарахад яг адилхан уншина.</li>
+            </ul>
+        </div>
+
+        <!-- 3. I, II, III хэсгийн ялгаа -->
+        <div class="bg-amber-50 rounded-xl p-4 border border-amber-200 space-y-2">
+            <h3 class="font-black text-amber-950 text-xs uppercase flex items-center gap-1.5">
+                <i class="fa-solid fa-layer-group text-amber-600"></i> 3. I, II, III хэсэг яаж ажиллах вэ?
+            </h3>
+            <ul class="list-disc pl-4 space-y-1 text-xs leading-relaxed">
+                <li><strong>I хэсэг (Сонгох тест):</strong> Автоматаар уншигдаж оноо бодогдоно.</li>
+                <li><strong>II хэсэг (ЭЕШ: a–h, 0–9):</strong> Шалгалтад II хэсэг байхгүй бол цаасан дээр огт хэвлэгдэхгүй, унших үед ч автоматаар алгасна.</li>
+                <li><strong>III хэсэг (Задгай):</strong> Камераар автоматаар дүгнэхгүй. Скан хийхэд хуудасны зураг хамт хадгалагдах тул багш утас эсвэл компьютер дээрээ зургийг нь хараад оноогоо оруулна.</li>
+            </ul>
+        </div>
+
+        <!-- 4. Ангийн нэр бичих -->
+        <div class="bg-indigo-50 rounded-xl p-4 border border-indigo-200 space-y-2">
+            <h3 class="font-black text-indigo-950 text-xs uppercase flex items-center gap-1.5">
+                <i class="fa-solid fa-keyboard text-indigo-600"></i> 4. Ангийн нэр ба Сурагчийн нэр
+            </h3>
+            <ul class="list-disc pl-4 space-y-1 text-xs leading-relaxed">
+                <li>Ангийн нэрийг латинаар бичвэл цагаан толгойн дарааллаар хөрвөнө: <code>6a→6А</code>, <code>6b→6Б</code>, <code>6c→6В</code>, <code>6d→6Г</code>, <code>6e→6Д</code>, <code>6f→6Е</code>, <code>6g→6Ё</code>.</li>
+                <li>Кириллээр шууд бичвэл (жнь: <code>10ё</code>) тэр чигээрээ <code>10Ё</code> болж хадгалагдана.</li>
+                <li>Энэ хөрвүүлэлт зөвхөн <strong>ангийн нэрэнд</strong> үйлчлэх бөгөөд сурагчийн овог нэр, асуултын текст огт өөрчлөгдөхгүй.</li>
+            </ul>
+        </div>
+
+	<!-- 5. Утсан дээр апп болгож нэмэх -->
+        <div class="bg-purple-50 rounded-xl p-4 border border-purple-200 space-y-2 md:col-span-2">
+            <h3 class="font-black text-purple-950 text-xs uppercase flex items-center gap-1.5">
+                <i class="fa-solid fa-mobile-screen-button text-purple-600"></i> 5. Утсан дээр апп болгож нэмэх (Add to Home Screen — 10 секунд)
+            </h3>
+            <ul class="list-disc pl-4 space-y-1 text-xs leading-relaxed">
+                <li><strong>Android (Chrome):</strong> Баруун дээд <strong>⋮</strong> цэс → <strong>Add to Home screen (Үндсэн дэлгэцэд нэмэх)</strong> → <strong>Add</strong>.</li>
+                <li><strong>iPhone (Safari):</strong> Доод талын <strong>Share</strong> (дээшээ сумтай дөрвөлжин) товч → <strong>Add to Home Screen</strong> → <strong>Add</strong>.</li>
+                <li><strong>Шалгах:</strong> Утасны нүүр дэлгэц дээр бие даасан апп шиг дүрс (icon) үүсэж, хөтчийн хаягийн мөргүйгээр бүтэн дэлгэцээр нээгдэнэ.</li>
+            </ul>
+        </div>
+
+    </div>
+</div>
+            </section>
+
+            <section id="tab-admin" class="main-tab hidden no-print">
+                <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5">
+                    <h2 class="text-base font-black text-gray-900 mb-4">Багш нарын эрх ба хугацаа удирдах</h2>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-gray-50 uppercase text-gray-600 border-b">
+                                <tr>
+                                    <th class="p-2.5">Нэр</th>
+                                    <th class="p-2.5">Имэйл</th>
+                                    <th class="p-2.5 text-center">Эрх</th>
+                                    <th class="p-2.5 text-center">Дуусах огноо</th>
+                                    <th class="p-2.5 text-center">Сунгах</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-users-body" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            <!-- END SECTION 11 -->
+
+            <div id="print-area" class="hidden print-only print-sheet bg-white p-6"></div>
+        </main>
+    </div>
+    <!-- END SECTION 05 -->
+<!-- ========================================================================== -->
+    <!-- SECTION 12: JAVASCRIPT CORE                                                -->
+    <!-- ========================================================================== -->
+    <script>
+        const SUPABASE_URL = 'https://yozcdjqqjespwuymkfxn.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_pVicNT9hpyd9o9Xb8jTEIg_h85WwpGv';
+        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let currentUser = null;
+        let currentProfile = null;
+        let authMode = 'login';
+        let myExams = [];
+        let myClasses = [];
+        let activeGradeFilter = 'Бүгд';
+        let activeStudentExam = null;
+
+        let entrySubmissions = [];
+        let entryFilter = 'all';
+        let activeEntryStudent = null;
+        let activeEntryVariant = 'А';
+        let entryAnswers = {};
+
+        function showToast(msg, ok = true) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.className = `no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl shadow-lg text-white text-xs font-bold ${ok ? 'bg-emerald-600' : 'bg-red-600'}`;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 3200);
+        }
+
+        function normalizeClassName(raw) {
+            if (!raw) return '';
+            const map = {
+        'A':'А','a':'А',
+        'B':'Б','b':'Б',
+        'C':'В','c':'В',
+        'D':'Г','d':'Г',
+        'E':'Д','e':'Д',
+        'F':'Е','f':'Е',
+        'G':'Ё','g':'Ё',
+        'H':'Ж','h':'Ж'
+    };
+            return raw.trim().toUpperCase().split('').map(ch => map[ch] || ch).join('');
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            const today = new Date().toISOString().slice(0, 10);
+            const dateInp = document.getElementById('new-exam-date');
+            if (dateInp) dateInp.value = today;
+
+            const params = new URLSearchParams(window.location.search);
+            const examCode = params.get('exam');
+            if (examCode) {
+                document.getElementById('view-student').classList.remove('hidden');
+                await loadStudentExam(examCode);
+                return;
+            }
+            const { data: { session } } = await sb.auth.getSession();
+            if (session?.user) {
+                await onLoggedIn(session.user);
+            } else {
+                document.getElementById('view-auth').classList.remove('hidden');
+            }
+            addMcqField();
+        });
+
+        // ---- AUTH ----
+        function switchAuthTab(mode) {
+            authMode = mode;
+            document.getElementById('auth-name-wrap').classList.toggle('hidden', mode === 'login');
+            document.getElementById('auth-submit-btn').textContent = mode === 'login' ? 'Нэвтрэх' : 'Бүртгүүлэх (7 хоног үнэгүй)';
+            document.getElementById('auth-tab-login').className = mode === 'login' ? 'flex-1 pb-2.5 border-b-2 border-indigo-600 text-indigo-600' : 'flex-1 pb-2.5 border-b-2 border-transparent text-gray-400';
+            document.getElementById('auth-tab-reg').className = mode === 'reg' ? 'flex-1 pb-2.5 border-b-2 border-indigo-600 text-indigo-600' : 'flex-1 pb-2.5 border-b-2 border-transparent text-gray-400';
+        }
+
+        async function handleAuthSubmit() {
+            const email = document.getElementById('auth-email').value.trim();
+            const password = document.getElementById('auth-password').value;
+            const name = document.getElementById('auth-name').value.trim();
+            const errEl = document.getElementById('auth-error');
+            errEl.classList.add('hidden');
+            if (!email || !password) return showAuthError('Имэйл болон нууц үгээ оруулна уу.');
+
+            if (authMode === 'reg') {
+                const { data, error } = await sb.auth.signUp({ email, password });
+                if (error) return showAuthError(error.message);
+                if (data.user) await onLoggedIn(data.user, name);
+            } else {
+                const { data, error } = await sb.auth.signInWithPassword({ email, password });
+                if (error) return showAuthError('Имэйл эсвэл нууц үг буруу байна.');
+                await onLoggedIn(data.user);
+            }
+        }
+
+        function showAuthError(msg) {
+            const el = document.getElementById('auth-error');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+        }
+
+        async function onLoggedIn(user, customName = '') {
+            currentUser = user;
+            document.getElementById('view-auth').classList.add('hidden');
+
+            let profile = { full_name: customName || user.email.split('@')[0], role: 'teacher' };
+            try {
+                let { data, error } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+                if (!error && data) {
+                    profile = data;
+                } else if (!error && !data) {
+                    const { data: created } = await sb.from('profiles').insert({
+                        id: user.id, email: user.email, full_name: customName || user.email.split('@')[0], role: 'teacher'
+                    }).select().maybeSingle();
+                    if (created) profile = created;
+                }
+            } catch (e) { console.warn('Profile warning:', e); }
+
+            currentProfile = profile;
+            document.getElementById('view-app').classList.remove('hidden');
+            document.getElementById('user-display-name').textContent = profile.full_name || user.email;
+            document.getElementById('plan-badge').textContent = profile.role === 'admin' ? 'АДМИН' : 'Багш';
+            if (profile.role === 'admin') document.getElementById('nav-admin').classList.remove('hidden');
+
+            await Promise.all([loadMyExams(), loadClassesFromCloud()]);
+        }
+
+        async function logout() { await sb.auth.signOut(); location.reload(); }
+
+        // ---- NAVIGATION ----
+        function switchMainTab(tab) {
+            document.querySelectorAll('.main-tab').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tab).classList.remove('hidden');
+            document.querySelectorAll('.main-nav').forEach(b => {
+                b.classList.remove('bg-indigo-800', 'text-white');
+                b.classList.add('text-indigo-200');
+            });
+            const btn = document.getElementById('nav-' + tab);
+            btn.classList.add('bg-indigo-800', 'text-white');
+            btn.classList.remove('text-indigo-200');
+            if (tab === 'admin') loadAdminUsers();
+            if (tab === 'entry') loadEntrySubmissions();
+        }
+
+        function switchBankSub(sub) {
+            document.querySelectorAll('.bank-pane').forEach(el => el.classList.add('hidden'));
+            document.getElementById('bank-pane-' + sub).classList.remove('hidden');
+            document.querySelectorAll('.bank-sub').forEach(b => {
+                b.className = 'bank-sub w-full text-left px-3 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50';
+            });
+            document.getElementById('sub-bank-' + sub).className = 'bank-sub w-full text-left px-3 py-2.5 rounded-xl bg-indigo-50 text-indigo-700';
+        }
+
+        function switchEntrySub(sub) {
+            document.querySelectorAll('.entry-pane').forEach(el => el.classList.add('hidden'));
+            document.getElementById('entry-pane-' + sub).classList.remove('hidden');
+            document.querySelectorAll('.entry-sub').forEach(b => {
+                b.className = 'entry-sub w-full text-left px-3 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50';
+            });
+            document.getElementById('sub-entry-' + sub).className = 'entry-sub w-full text-left px-3 py-2.5 rounded-xl bg-indigo-50 text-indigo-700';
+        }
+
+        // ---- EXAMS (I, II, III ХЭСЭГ) ----
+        async function loadMyExams() {
+            const { data } = await sb.from('exams').select('*').eq('teacher_id', currentUser.id).order('created_at', { ascending: false });
+            myExams = data || [];
+            renderGradeFilters();
+            renderExamsGrid();
+            const opts = myExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+            const sheetSel = document.getElementById('sheet-exam-select');
+            if (sheetSel) sheetSel.innerHTML = opts;
+        }
+
+        function renderGradeFilters() {
+            const grades = ['Бүгд', ...new Set(myExams.map(e => e.exam_type === 'vocab' ? 'Нэр томъёо' : 'Шалгалт'))];
+            document.getElementById('exam-grade-filters').innerHTML = grades.map(g => `
+                <button onclick="activeGradeFilter='${g}';renderGradeFilters();renderExamsGrid()" class="px-3 py-1.5 rounded-full border ${activeGradeFilter === g ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-600 border-gray-300'}">${g}</button>
+            `).join('');
+        }
+
+        function renderExamsGrid() {
+            const q = (document.getElementById('exam-search').value || '').toLowerCase();
+            const list = myExams.filter(e => {
+                const matchText = e.title.toLowerCase().includes(q);
+                const g = e.exam_type === 'vocab' ? 'Нэр томъёо' : 'Шалгалт';
+                return matchText && (activeGradeFilter === 'Бүгд' || g === activeGradeFilter);
+            });
+            const grid = document.getElementById('exams-grid');
+            if (!list.length) {
+                grid.innerHTML = `<div class="col-span-full bg-white border rounded-2xl p-10 text-center text-gray-400 text-sm">Шалгалт олдсонгүй. "+ Шинэ шалгалт" товчийг дарна уу.</div>`;
+                return;
+            }
+            grid.innerHTML = list.map(e => {
+                const qs = e.questions || [];
+                const p1 = qs.filter(x => (x.part || 1) === 1).length;
+                const p2 = qs.filter(x => x.part === 2).length;
+                const p3 = qs.filter(x => x.part === 3).length;
+                return `
+                    <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">${e.exam_type === 'vocab' ? 'Нэр томъёо' : 'Шалгалт'}</span>
+                                <span class="text-[11px] font-mono text-gray-400">${e.access_code}</span>
+                            </div>
+                            <h3 class="font-bold text-gray-900 text-sm mb-1">${e.title}</h3>
+                            <p class="text-xs text-gray-500 mb-4">I: ${p1} тест${p2 ? ` · II: ${p2} ЭЕШ` : ''}${p3 ? ` · III: ${p3} задгай` : ''}</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 pt-3 border-t">
+                            <button onclick="openQrModal('${e.access_code}', '${e.title.replace(/'/g, '')}')" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold">
+                                <i class="fa-solid fa-qrcode mr-1"></i> QR
+                            </button>
+                            <button onclick="printExam('${e.id}')" class="flex-1 py-2 bg-gray-800 hover:bg-black text-white rounded-xl text-xs font-bold">
+                                <i class="fa-solid fa-print mr-1"></i> Хэвлэх
+                            </button>
+                            <button onclick="deleteExam('${e.id}')" class="px-2.5 py-2 text-red-500 hover:bg-red-50 rounded-xl text-xs">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function addMcqField() {
+            const list = document.getElementById('mcq-list');
+            const idx = list.children.length + 1;
+            const div = document.createElement('div');
+            div.className = 'mcq-item p-3 bg-gray-50 border rounded-xl space-y-2 text-xs';
+            div.innerHTML = `
+                <div class="flex justify-between items-center">
+                    <span class="font-bold text-gray-700">Асуулт ${idx}</span>
+                    <button type="button" onclick="this.parentElement.parentElement.remove()" class="text-red-500"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <input type="text" class="mcq-q w-full p-2 border rounded-lg bg-white" placeholder="Асуултаа бичнэ үү">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" class="mcq-o0 p-2 border rounded-lg bg-white" placeholder="A сонголт">
+                    <input type="text" class="mcq-o1 p-2 border rounded-lg bg-white" placeholder="B сонголт">
+                    <input type="text" class="mcq-o2 p-2 border rounded-lg bg-white" placeholder="C сонголт">
+                    <input type="text" class="mcq-o3 p-2 border rounded-lg bg-white" placeholder="D сонголт">
+                </div>
+                <select class="mcq-ans p-2 border rounded-lg font-bold bg-white">
+                    <option value="0">Зөв хариу: A</option>
+                    <option value="1">Зөв хариу: B</option>
+                    <option value="2">Зөв хариу: C</option>
+                    <option value="3">Зөв хариу: D</option>
+                </select>
+            `;
+            list.appendChild(div);
+        }
+
+        function renderPart2Fields() {
+            const count = parseInt(document.getElementById('new-part2-count')?.value || '0');
+            const sec = document.getElementById('part2-section');
+            const list = document.getElementById('part2-list');
+            if (!sec || !list) return;
+            if (count <= 0) { sec.classList.add('hidden'); list.innerHTML = ''; return; }
+            sec.classList.remove('hidden');
+            const rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            list.innerHTML = Array.from({ length: count }).map((_, idx) => `
+                <div class="p2-item p-3 bg-indigo-50/40 border border-indigo-100 rounded-xl space-y-2 text-xs">
+                    <div class="font-bold text-indigo-800">2.${idx + 1} даалгавар</div>
+                    <input type="text" class="p2-q w-full p-2 border rounded-lg bg-white" placeholder="Даалгаврын гарчиг эсвэл асуулт">
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        ${rows.map(r => `
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-bold uppercase w-4">${r}:</span>
+                                <input type="text" maxlength="1" class="p2-ans-${r} w-full p-1.5 border rounded-lg bg-white text-center font-bold" placeholder="0-9">
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderPart3Fields() {
+            const count = parseInt(document.getElementById('new-part3-count')?.value || '0');
+            const sec = document.getElementById('part3-section');
+            const list = document.getElementById('part3-list');
+            if (!sec || !list) return;
+            if (count <= 0) { sec.classList.add('hidden'); list.innerHTML = ''; return; }
+            sec.classList.remove('hidden');
+            list.innerHTML = Array.from({ length: count }).map((_, idx) => `
+                <div class="p3-item p-3 bg-amber-50/40 border border-amber-200 rounded-xl space-y-2 text-xs">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-amber-800">Задгай ${idx + 1}</span>
+                        <div class="flex items-center gap-1">
+                            <span>Дээд оноо:</span>
+                            <input type="number" class="p3-max w-14 p-1 border rounded-lg bg-white text-center font-bold" value="5" min="1">
+                        </div>
+                    </div>
+                    <input type="text" class="p3-q w-full p-2 border rounded-lg bg-white" placeholder="Асуултаа бичнэ үү">
+                </div>
+            `).join('');
+        }
+
+        async function saveNewExam() {
+            const title = document.getElementById('new-exam-title').value.trim();
+            if (!title) return showToast('Шалгалтын нэр оруулна уу', false);
+
+            const questions = [];
+            let nextId = 1;
+
+            // I хэсэг: Сонгох тест
+            document.querySelectorAll('.mcq-item').forEach(el => {
+                const q = el.querySelector('.mcq-q').value.trim();
+                const opts = [0,1,2,3].map(n => el.querySelector('.mcq-o'+n).value.trim());
+                const ans = parseInt(el.querySelector('.mcq-ans').value);
+                if (q) questions.push({ id: nextId++, part: 1, q, options: opts, answer: ans, max_score: 1 });
+            });
+
+            // II хэсэг: ЭЕШ (a-h, 0-9)
+            const rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            document.querySelectorAll('.p2-item').forEach((el, idx) => {
+                const q = el.querySelector('.p2-q').value.trim() || `2.${idx + 1} даалгавар`;
+                const sub_answers = {};
+                let filledCount = 0;
+                rows.forEach(r => {
+                    const val = (el.querySelector(`.p2-ans-${r}`)?.value || '').trim();
+                    if (val !== '') { sub_answers[r] = val; filledCount++; }
+                });
+                questions.push({
+                    id: nextId++,
+                    part: 2,
+                    label: `2.${idx + 1}`,
+                    q,
+                    sub_answers,
+                    max_score: Math.max(filledCount, 1)
+                });
+            });
+
+            // III хэсэг: Задгай
+            document.querySelectorAll('.p3-item').forEach((el, idx) => {
+                const q = el.querySelector('.p3-q').value.trim() || `Задгай ${idx + 1}`;
+                const max_score = parseInt(el.querySelector('.p3-max')?.value || '5') || 5;
+                questions.push({
+                    id: nextId++,
+                    part: 3,
+                    label: `Задгай ${idx + 1}`,
+                    q,
+                    max_score
+                });
+            });
+
+            if (!questions.length) return showToast('Дор хаяж 1 асуулт нэмнэ үү', false);
+            const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+            const { error } = await sb.from('exams').insert({
+                teacher_id: currentUser.id, title, exam_type: 'mcq', questions, access_code: code
+            });
+            if (error) return showToast('Алдаа: ' + error.message, false);
+
+            document.getElementById('new-exam-title').value = '';
+            document.getElementById('new-part2-count').value = 0;
+            document.getElementById('new-part3-count').value = 0;
+            renderPart2Fields();
+            renderPart3Fields();
+            showToast('I, II, III хэсэгтэй шалгалт амжилттай хадгалагдлаа!');
+            await loadMyExams();
+            switchBankSub('list');
+            openQrModal(code, title);
+        }
+
+        async function deleteExam(id) {
+            if (!confirm('Энэ шалгалтыг устгах уу?')) return;
+            await sb.from('exams').delete().eq('id', id);
+            showToast('Устгагдлаа');
+            await loadMyExams();
+        }
+
+        function openQrModal(code, title) {
+            const url = `${window.location.origin}${window.location.pathname}?exam=${code}`;
+            document.getElementById('qr-title').textContent = title;
+            document.getElementById('qr-link-input').value = url;
+            const box = document.getElementById('qrcode-box');
+            box.innerHTML = '';
+            new QRCode(box, { text: url, width: 190, height: 190 });
+            document.getElementById('modal-qr').classList.remove('hidden');
+        }
+
+        function copyQrLink() {
+            navigator.clipboard.writeText(document.getElementById('qr-link-input').value);
+            showToast('Линк хуулагдлаа!');
+        }
+
+        function printExam(id) {
+            const exam = myExams.find(e => e.id === id);
+            if (!exam) return;
+            const area = document.getElementById('print-area');
+            const letters = ['A', 'B', 'C', 'D'];
+            const p1 = (exam.questions || []).filter(q => (q.part || 1) === 1);
+            const p2 = (exam.questions || []).filter(q => q.part === 2);
+            const p3 = (exam.questions || []).filter(q => q.part === 3);
+
+            area.innerHTML = `
+                <div class="mb-6 pb-3 border-b-2 border-black flex justify-between items-end">
+                    <div>
+                        <h1 class="text-xl font-black">${exam.title}</h1>
+                        <p class="text-xs mt-1">Овог, нэр: __________________________ &nbsp;&nbsp; Анги: ________</p>
+                    </div>
+                    <div class="text-right text-xs font-bold">Нийт оноо: ${calcExamMaxScore(exam)}</div>
+                </div>
+                ${p1.length ? `
+                    <div class="mb-6">
+                        <div class="font-bold text-xs uppercase border-b border-black mb-2">I хэсэг: Сонгох тест</div>
+                        <div class="space-y-3 text-sm">
+                            ${p1.map((q, i) => `
+                                <div>
+                                    <div class="font-bold mb-1">${i + 1}. ${q.q}</div>
+                                    <div class="grid grid-cols-2 gap-x-6 gap-y-1 pl-4 text-xs">
+                                        ${(q.options || []).map((opt, oi) => `<div><strong>${letters[oi]})</strong> ${opt}</div>`).join('')}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>` : ''}
+                ${p2.length ? `
+                    <div class="mb-6">
+                        <div class="font-bold text-xs uppercase border-b border-black mb-2">II хэсэг: ЭЕШ</div>
+                        ${p2.map(q => `<div class="mb-2 text-sm"><strong>${q.label || ''}.</strong> ${q.q}</div>`).join('')}
+                    </div>` : ''}
+                ${p3.length ? `
+                    <div>
+                        <div class="font-bold text-xs uppercase border-b border-black mb-2">III хэсэг: Задгай даалгавар</div>
+                        ${p3.map(q => `<div class="mb-4 text-sm"><strong>${q.label || ''}.</strong> ${q.q} (${q.max_score} оноо)</div>`).join('')}
+                    </div>` : ''}
+            `;
+            area.classList.remove('hidden');
+            setTimeout(() => { window.print(); area.classList.add('hidden'); }, 200);
+        }
+
+        function calcExamMaxScore(exam) {
+            return (exam.questions || []).reduce((sum, q) => {
+                if (q.part === 2) return sum + (q.max_score || Object.keys(q.sub_answers || {}).length || 1);
+                if (q.part === 3) return sum + (q.max_score || 5);
+                return sum + 1;
+            }, 0) || 1;
+        }
+
+        // ---- CLASSES & STUDENTS (SUPABASE CLOUD) ----
+        async function loadClassesFromCloud() {
+            const { data: classes, error } = await sb.from('classes').select('*, students(*)').eq('teacher_id', currentUser.id).order('created_at', { ascending: false });
+            if (error) { console.warn(error); return; }
+            myClasses = classes || [];
+            const list = document.getElementById('classes-list');
+            if (!myClasses.length) {
+                list.innerHTML = `<div class="text-gray-400 py-6 text-center">Одоогоор анги алга. Зүүн талын маягтаар ангиа үүсгээрэй.</div>`;
+                return;
+            }
+            list.innerHTML = myClasses.map(c => {
+                const stus = (c.students || []).sort((a, b) => a.roll_number - b.roll_number);
+                return `
+                    <div class="p-3.5 bg-gray-50 border rounded-xl">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="font-bold text-gray-900">${c.name} (${stus.length} сурагч)</span>
+                            <button onclick="deleteClassCloud('${c.id}')" class="text-red-500 text-[11px] font-bold">Устгах</button>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${stus.map(s => `<span class="px-2 py-0.5 bg-white border rounded-md text-[11px]">${String(s.roll_number).padStart(2,'0')} ${s.full_name}</span>`).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function saveClassToCloud() {
+            const rawName = document.getElementById('cls-name-input').value.trim();
+            const name = normalizeClassName(rawName);
+            const lines = document.getElementById('cls-students-input').value.split('\n').map(x => x.trim()).filter(Boolean);
+            if (!name || !lines.length) return showToast('Ангийн нэр болон сурагчдын нэрсийг оруулна уу', false);
+
+            try {
+                const { data: cls, error } = await sb.from('classes').insert({ teacher_id: currentUser.id, name }).select().single();
+                if (error) return showToast('Анги хадгалах алдаа: ' + error.message, false);
+
+                const rows = lines.map((full_name, i) => ({ class_id: cls.id, teacher_id: currentUser.id, roll_number: i + 1, full_name }));
+                const { error: stuErr } = await sb.from('students').insert(rows);
+                if (stuErr) return showToast('Сурагч хадгалах алдаа: ' + stuErr.message, false);
+
+                document.getElementById('cls-name-input').value = '';
+                document.getElementById('cls-students-input').value = '';
+                showToast(`${name} анги (${lines.length} сурагч) үүлэнд хадгалагдлаа!`);
+                await loadClassesFromCloud();
+            } catch (e) {
+                showToast('Алдаа: ' + e.message, false);
+            }
+        }
+
+        async function deleteClassCloud(id) {
+            if (!confirm('Энэ ангийг бүх сурагчийнх нь хамт устгах уу?')) return;
+            await sb.from('classes').delete().eq('id', id);
+            showToast('Устгагдлаа');
+            await loadClassesFromCloud();
+        }
+
+        // ---- ENTRY & GRADING (I, II, III ХЭСЭГ) ----
+        function setEntryFilter(f) {
+            entryFilter = f;
+            ['all', 'todo', 'done'].forEach(k => {
+                const el = document.getElementById('ef-' + k);
+                if (el) el.className = k === f ? 'px-3 py-1.5 rounded-lg bg-indigo-600 text-white' : 'px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700';
+            });
+            renderEntryStudents();
+        }
+
+        function setEntryVariant(v) {
+            activeEntryVariant = v;
+            ['А', 'Б', 'В', 'Г'].forEach(x => {
+                const b = document.getElementById('ev-' + x);
+                if (b) b.className = x === v ? 'ev-btn px-3 py-1.5 rounded-lg bg-indigo-600 text-white' : 'ev-btn px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700';
+            });
+        }
+
+        function syncEntrySelectors() {
+            const examSel = document.getElementById('entry-exam-select');
+            if (examSel) {
+                const prev = examSel.value;
+                examSel.innerHTML = myExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+                if (prev && myExams.some(e => e.id === prev)) examSel.value = prev;
+            }
+            const clsSel = document.getElementById('entry-class-select');
+            if (clsSel) {
+                const prev = clsSel.value;
+                clsSel.innerHTML = myClasses.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                if (prev && myClasses.some(c => c.id === prev)) clsSel.value = prev;
+            }
+        }
+
+        async function loadEntrySubmissions() {
+            syncEntrySelectors();
+            const examId = document.getElementById('entry-exam-select')?.value;
+            if (!examId) { entrySubmissions = []; renderEntryStudents(); return; }
+            const { data } = await sb.from('submissions').select('*').eq('exam_id', examId);
+            entrySubmissions = data || [];
+            renderEntryStudents();
+            renderEntrySubmissionsTable();
+        }
+
+        function renderEntryStudents() {
+            const clsId = document.getElementById('entry-class-select')?.value;
+            const cls = myClasses.find(c => c.id === clsId);
+            const grid = document.getElementById('entry-students-grid');
+            if (!cls || !grid) return;
+
+            const q = (document.getElementById('entry-search')?.value || '').toLowerCase();
+            const stus = (cls.students || []).sort((a, b) => a.roll_number - b.roll_number);
+            const doneMap = {};
+            entrySubmissions.forEach(s => {
+                if (normalizeClassName(s.student_class) === normalizeClassName(cls.name)) {
+                    doneMap[s.student_name] = s;
+                }
+            });
+
+            const doneCount = stus.filter(s => !!doneMap[s.full_name]).length;
+            const pct = stus.length ? Math.round((doneCount / stus.length) * 100) : 0;
+            document.getElementById('entry-progress-text').textContent = `${doneCount} / ${stus.length} (${pct}%)`;
+            document.getElementById('entry-progress-bar').style.width = pct + '%';
+
+            const filtered = stus.filter(s => {
+                const isDone = !!doneMap[s.full_name];
+                const matchText = s.full_name.toLowerCase().includes(q) || String(s.roll_number).includes(q);
+                const matchFilter = entryFilter === 'all' || (entryFilter === 'done' && isDone) || (entryFilter === 'todo' && !isDone);
+                return matchText && matchFilter;
+            });
+
+            grid.innerHTML = filtered.map(s => {
+                const isDone = !!doneMap[s.full_name];
+                const isActive = activeEntryStudent && activeEntryStudent.id === s.id;
+                return `
+                    <button type="button" onclick="selectEntryStudent('${s.id}')" class="px-2.5 py-2 rounded-xl border text-left text-xs font-bold transition truncate ${isActive ? 'ring-2 ring-indigo-500 ' : ''}${isDone ? 'bg-emerald-50 border-emerald-400 text-emerald-800' : 'bg-gray-50 border-gray-200 text-gray-700 hover:bg-indigo-50'}">
+                        ${String(s.roll_number).padStart(2, '0')} ${s.full_name} ${isDone ? '✓' : ''}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectEntryStudent(stuId) {
+            const clsId = document.getElementById('entry-class-select')?.value;
+            const cls = myClasses.find(c => c.id === clsId);
+            const examId = document.getElementById('entry-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            if (!cls || !exam) return;
+
+            activeEntryStudent = (cls.students || []).find(s => s.id === stuId);
+            if (!activeEntryStudent) return;
+
+            document.getElementById('entry-answer-panel').classList.remove('hidden');
+            document.getElementById('entry-active-student-title').textContent = `${cls.name} — ${String(activeEntryStudent.roll_number).padStart(2, '0')} ${activeEntryStudent.full_name}`;
+
+            const existing = entrySubmissions.find(s => normalizeClassName(s.student_class) === normalizeClassName(cls.name) && s.student_name === activeEntryStudent.full_name);
+            entryAnswers = existing?.answers ? JSON.parse(JSON.stringify(existing.answers)) : {};
+            setEntryVariant(entryAnswers._variant || 'А');
+
+            const qs = exam.questions || [];
+            const p1 = qs.filter(q => (q.part || 1) === 1);
+            const p2 = qs.filter(q => q.part === 2);
+            const p3 = qs.filter(q => q.part === 3);
+
+            // I хэсэг
+            const letters = ['A', 'B', 'C', 'D'];
+            document.getElementById('entry-part1-wrap').classList.toggle('hidden', p1.length === 0);
+            document.getElementById('entry-part1-grid').innerHTML = p1.map((q, i) => `
+                <div class="flex items-center justify-between p-2.5 bg-gray-50 border rounded-xl text-xs">
+                    <span class="font-bold text-gray-700">${i + 1}-р асуулт</span>
+                    <div class="flex gap-1">
+                        ${letters.map((l, oi) => `
+                            <button type="button" id="ebtn_${q.id}_${oi}" onclick="pickEntryAns(${q.id}, ${oi})" class="w-7 h-7 rounded-lg border font-bold ${entryAnswers[q.id] === oi ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700'}">${l}</button>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            // II хэсэг (ЭЕШ)
+            const rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            document.getElementById('entry-part2-wrap').classList.toggle('hidden', p2.length === 0);
+            document.getElementById('entry-part2-grid').innerHTML = p2.map(q => {
+                const savedSub = entryAnswers[q.id] || {};
+                const keys = Object.keys(q.sub_answers || {}).length ? Object.keys(q.sub_answers) : rows;
+                return `
+                    <div class="p-3 bg-indigo-50/40 border border-indigo-100 rounded-xl text-xs">
+                        <div class="font-bold text-indigo-800 mb-2">${q.label || '2.x'} — ${q.q}</div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            ${keys.map(r => `
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-bold uppercase w-4">${r}:</span>
+                                    <input type="text" maxlength="1" value="${savedSub[r] ?? ''}" oninput="setPart2EntryAns(${q.id}, '${r}', this.value)" class="w-full p-1.5 border rounded-lg bg-white text-center font-bold" placeholder="0-9">
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            // III хэсэг (Задгай)
+            document.getElementById('entry-part3-wrap').classList.toggle('hidden', p3.length === 0);
+            document.getElementById('entry-part3-grid').innerHTML = p3.map(q => `
+                <div class="flex items-center justify-between p-2.5 bg-amber-50/40 border border-amber-200 rounded-xl text-xs">
+                    <span class="font-bold text-amber-800">${q.label || 'Задгай'} (дээд ${q.max_score})</span>
+                    <input type="number" min="0" max="${q.max_score}" value="${entryAnswers[q.id] ?? ''}" oninput="entryAnswers[${q.id}] = parseFloat(this.value || '0')" class="w-16 p-1.5 border rounded-lg bg-white text-center font-bold" placeholder="0">
+                </div>
+            `).join('');
+
+            renderEntryStudents();
+        }
+
+        function pickEntryAns(qid, val) {
+            entryAnswers[qid] = val;
+            [0, 1, 2, 3].forEach(oi => {
+                const b = document.getElementById(`ebtn_${qid}_${oi}`);
+                if (!b) return;
+                b.className = oi === val ? 'w-7 h-7 rounded-lg border font-bold bg-indigo-600 text-white border-indigo-600' : 'w-7 h-7 rounded-lg border font-bold bg-white text-gray-700';
+            });
+        }
+
+        function setPart2EntryAns(qid, row, val) {
+            if (!entryAnswers[qid] || typeof entryAnswers[qid] !== 'object') entryAnswers[qid] = {};
+            entryAnswers[qid][row] = val.trim();
+        }
+
+        async function saveStudentEntry() {
+            const clsId = document.getElementById('entry-class-select')?.value;
+            const cls = myClasses.find(c => c.id === clsId);
+            const examId = document.getElementById('entry-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            if (!cls || !exam || !activeEntryStudent) return;
+
+            entryAnswers._variant = activeEntryVariant;
+            let score = 0;
+            const max = calcExamMaxScore(exam);
+
+            (exam.questions || []).forEach(q => {
+                if ((q.part || 1) === 1) {
+                    if (entryAnswers[q.id] === q.answer) score += 1;
+                } else if (q.part === 2) {
+                    const correctMap = q.sub_answers || {};
+                    const stuMap = entryAnswers[q.id] || {};
+                    Object.keys(correctMap).forEach(r => {
+                        if (String(stuMap[r] || '').trim() === String(correctMap[r]).trim()) score += 1;
+                    });
+                } else if (q.part === 3) {
+                    const val = parseFloat(entryAnswers[q.id] || '0');
+                    if (!isNaN(val)) score += Math.min(Math.max(val, 0), q.max_score || 5);
+                }
+            });
+
+            const existing = entrySubmissions.find(s => normalizeClassName(s.student_class) === normalizeClassName(cls.name) && s.student_name === activeEntryStudent.full_name);
+            if (existing) {
+                await sb.from('submissions').update({ answers: entryAnswers, score, max_score: max, source: 'manual' }).eq('id', existing.id);
+            } else {
+                await sb.from('submissions').insert({
+                    exam_id: exam.id,
+                    student_name: activeEntryStudent.full_name,
+                    student_class: cls.name,
+                    answers: entryAnswers,
+                    score,
+                    max_score: max,
+                    source: 'manual'
+                });
+            }
+
+            showToast(`${activeEntryStudent.full_name}: ${score}/${max} оноо хадгалагдлаа!`);
+            await loadEntrySubmissions();
+
+            const stus = (cls.students || []).sort((a, b) => a.roll_number - b.roll_number);
+            const curIdx = stus.findIndex(s => s.id === activeEntryStudent.id);
+            if (curIdx >= 0 && curIdx < stus.length - 1) {
+                selectEntryStudent(stus[curIdx + 1].id);
+            }
+        }
+
+        function renderEntrySubmissionsTable() {
+            const tb = document.getElementById('entry-submissions-tbody');
+            if (!tb) return;
+            tb.innerHTML = entrySubmissions.map(s => {
+                const pct = Math.round((s.score / (s.max_score || 1)) * 100);
+                const variant = s.answers?._variant || 'А';
+                return `
+                    <tr>
+                        <td class="p-2 font-semibold">${s.student_class}</td>
+                        <td class="p-2">${s.student_name}</td>
+                        <td class="p-2 text-center font-bold">${variant}</td>
+                        <td class="p-2 text-center font-bold">${s.score}/${s.max_score}</td>
+                        <td class="p-2 text-center font-bold ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}">${pct}%</td>
+                        <td class="p-2 text-center text-[10px] uppercase text-gray-500">${s.source === 'qr' ? 'QR' : 'Гараар'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function printOmrSheet() {
+            const examId = document.getElementById('sheet-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            if (!exam) return showToast('Эхлээд шалгалтаа сонгоно уу', false);
+
+            const p1Opts = parseInt(document.getElementById('sheet-part1-opts')?.value || '5');
+            const p1 = (exam.questions || []).filter(q => (q.part || 1) === 1);
+            const p2Count = parseInt(document.getElementById('sheet-part2-count')?.value || '1');
+            const letters = ['A', 'B', 'C', 'D', 'E'].slice(0, p1Opts);
+            const rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '-'];
+
+            const area = document.getElementById('print-area');
+            area.innerHTML = `
+                <div class="relative p-6 border-2 border-black bg-white max-w-4xl mx-auto">
+                    <div class="absolute top-2 left-2 w-5 h-5 bg-black"></div>
+                    <div class="absolute top-2 right-2 w-5 h-5 bg-black"></div>
+                    <div class="absolute bottom-2 left-2 w-5 h-5 bg-black"></div>
+                    <div class="absolute bottom-2 right-2 w-5 h-5 bg-black"></div>
+
+                    <div class="text-center mb-4 pb-2 border-b-2 border-black">
+                        <h1 class="text-xl font-black uppercase">ХАРИУЛТЫН ХУУДАС</h1>
+                        <p class="text-xs font-bold mt-0.5">${exam.title}</p>
+                        <p class="text-[11px] mt-1">Овог, нэр: __________________________ &nbsp;&nbsp; Анги: ________ &nbsp;&nbsp; Код: ________</p>
+                    </div>
+
+                    <div class="flex gap-4 mb-5 text-[10px]">
+                        <div class="border border-black rounded-lg p-2 flex-grow">
+                            <div class="font-bold uppercase mb-1">Санамж</div>
+                            <div>Зөвхөн балын харандаагаар дугуйг тод, засваргүй дүүргэж будна уу.</div>
+                        </div>
+                        <div class="border border-black rounded-lg p-2 text-center">
+                            <div class="font-bold uppercase mb-1">Хувилбар</div>
+                            <div class="flex gap-1.5">
+                                ${['А','Б','В','Г'].map(v => `<span class="w-5 h-5 rounded-full border border-black inline-flex items-center justify-center font-bold">${v}</span>`).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mb-5">
+                        <div class="font-black text-xs uppercase mb-2 border-b border-black pb-0.5">1-Р ХЭСЭГ (Сонгох тест)</div>
+                        <div class="grid grid-cols-3 gap-x-6 gap-y-1.5 text-[10px]">
+                            ${p1.map((q, i) => `
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-bold w-5 text-right">${i + 1}</span>
+                                    ${letters.map(l => `<span class="w-4 h-4 rounded-full border border-black inline-flex items-center justify-center text-[9px] font-bold">${l}</span>`).join('')}
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    ${p2Count > 0 ? `
+                    <div>
+                        <div class="font-black text-xs uppercase mb-2 border-b border-black pb-0.5">2-Р ХЭСЭГ (ЭЕШ загвар)</div>
+                        <div class="grid grid-cols-1 gap-4">
+                            ${Array.from({ length: p2Count }).map((_, idx) => `
+                                <div class="border border-black rounded-lg p-2">
+                                    <div class="font-bold text-xs mb-1.5">2.${idx + 1}</div>
+                                    <div class="space-y-1 text-[9px]">
+                                        ${rows.map(r => `
+                                            <div class="flex items-center gap-1">
+                                                <span class="font-bold w-4 uppercase">${r}</span>
+                                                ${digits.map(d => `<span class="w-4 h-4 rounded-full border border-black inline-flex items-center justify-center font-bold">${d}</span>`).join('')}
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>` : ''}
+                </div>
+            `;
+            area.classList.remove('hidden');
+            setTimeout(() => { window.print(); area.classList.add('hidden'); }, 200);
+        }
+
+        // ---- STUDENT QR ----
+        async function loadStudentExam(code) {
+            const { data } = await sb.from('exams').select('*').eq('access_code', code).eq('is_open', true).single();
+            if (!data) {
+                document.getElementById('stu-exam-title').textContent = 'Шалгалт олдсонгүй эсвэл хаалттай байна.';
+                document.getElementById('stu-step-info').classList.add('hidden');
+                return;
+            }
+            activeStudentExam = data;
+            document.getElementById('stu-exam-title').textContent = data.title;
+            document.getElementById('stu-exam-meta').textContent = `${(data.questions || []).length} асуулт`;
+        }
+
+        function startStudentExam() {
+            const cls = document.getElementById('stu-class').value.trim();
+            const name = document.getElementById('stu-name').value.trim();
+            if (!cls || !name) return showToast('Анги, нэрээ бөглөнө үү', false);
+            document.getElementById('stu-step-info').classList.add('hidden');
+            document.getElementById('stu-step-quiz').classList.remove('hidden');
+            const p1 = (activeStudentExam.questions || []).filter(q => (q.part || 1) === 1);
+            document.getElementById('stu-questions-container').innerHTML = p1.map((q, i) => `
+                <div class="p-4 bg-gray-50 border rounded-xl">
+                    <div class="font-bold text-sm text-gray-900 mb-3">${i + 1}. ${q.q}</div>
+                    <div class="space-y-2">
+                        ${(q.options || []).map((opt, oi) => `
+                            <label class="flex items-center gap-2.5 p-2.5 bg-white border rounded-lg text-sm cursor-pointer">
+                                <input type="radio" name="q_${q.id}" value="${oi}" class="w-4 h-4 text-indigo-600">
+                                <span><strong>${String.fromCharCode(65 + oi)}.</strong> ${opt}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function submitStudentExam() {
+            const cls = normalizeClassName(document.getElementById('stu-class').value.trim());
+            const name = document.getElementById('stu-name').value.trim();
+            const answers = {};
+            let score = 0;
+            const p1 = (activeStudentExam.questions || []).filter(q => (q.part || 1) === 1);
+            const max = p1.length || 1;
+            p1.forEach(q => {
+                const picked = document.querySelector(`input[name="q_${q.id}"]:checked`);
+                const val = picked ? parseInt(picked.value) : -1;
+                answers[q.id] = val;
+                if (val === q.answer) score++;
+            });
+            await sb.from('submissions').insert({ exam_id: activeStudentExam.id, student_name: name, student_class: cls, answers, score, max_score: max, source: 'qr' });
+            document.getElementById('stu-step-quiz').classList.add('hidden');
+            document.getElementById('stu-step-result').classList.remove('hidden');
+            document.getElementById('stu-final-score').textContent = `${score} / ${max}`;
+            document.getElementById('stu-final-percent').textContent = `${Math.round((score / max) * 100)}%`;
+        }
+
+        // ---- ADMIN ----
+        async function loadAdminUsers() {
+            const { data } = await sb.from('profiles').select('*').order('created_at', { ascending: false });
+            document.getElementById('admin-users-body').innerHTML = (data || []).map(u => `
+                <tr>
+                    <td class="p-2.5 font-semibold">${u.full_name || '-'}</td>
+                    <td class="p-2.5">${u.email || '-'}</td>
+                    <td class="p-2.5 text-center font-bold">${u.role || 'teacher'}</td>
+                    <td class="p-2.5 text-center">${u.plan_expires_at ? new Date(u.plan_expires_at).toISOString().slice(0, 10) : '-'}</td>
+                    <td class="p-2.5 text-center">
+                        <button onclick="extendPlan('${u.id}', 30)" class="px-2.5 py-1 bg-emerald-600 text-white rounded-lg font-bold text-[11px]">+30 хоног</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function extendPlan(id, days) {
+            const next = new Date();
+            next.setDate(next.getDate() + days);
+            await sb.from('profiles').update({ plan_expires_at: next.toISOString(), is_active: true }).eq('id', id);
+            showToast('Эрх сунгагдлаа!');
+            loadAdminUsers();
+        }
+    
+// ==================== STAGE 3: ANALYTICS ====================
+        let anSubmissions = [];
+        let anChartInstance = null;
+
+        async function loadAnalyticsData() {
+            const examSel = document.getElementById('an-exam-select');
+            if (examSel) {
+                const prev = examSel.value;
+                examSel.innerHTML = myExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+                if (prev && myExams.some(e => e.id === prev)) examSel.value = prev;
+            }
+            const examId = examSel?.value;
+            if (!examId) { anSubmissions = []; renderAnalytics(); return; }
+
+            const { data } = await sb.from('submissions').select('*').eq('exam_id', examId).order('score', { ascending: false });
+            anSubmissions = data || [];
+
+            const clsFilter = document.getElementById('an-class-filter');
+            if (clsFilter) {
+                const prevCls = clsFilter.value;
+                const classes = [...new Set(anSubmissions.map(s => normalizeClassName(s.student_class)))].filter(Boolean).sort();
+                clsFilter.innerHTML = `<option value="ALL">Бүх анги</option>` + classes.map(c => `<option value="${c}">${c}</option>`).join('');
+                if (prevCls && (prevCls === 'ALL' || classes.includes(prevCls))) clsFilter.value = prevCls;
+            }
+            renderAnalytics();
+        }
+
+        function renderAnalytics() {
+            const examId = document.getElementById('an-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            const clsVal = document.getElementById('an-class-filter')?.value || 'ALL';
+            const varVal = document.getElementById('an-variant-filter')?.value || 'ALL';
+
+            const rows = anSubmissions.filter(s => {
+                const matchCls = clsVal === 'ALL' || normalizeClassName(s.student_class) === clsVal;
+                const v = s.answers?._variant || 'А';
+                const matchVar = varVal === 'ALL' || v === varVal;
+                return matchCls && matchVar;
+            });
+
+            const count = rows.length;
+            document.getElementById('an-kpi-count').textContent = count;
+            if (!count || !exam) {
+                document.getElementById('an-kpi-avg').textContent = '0%';
+                document.getElementById('an-kpi-avg-sub').textContent = 'Өгөгдөл алга';
+                document.getElementById('an-kpi-pass').textContent = '0%';
+                document.getElementById('an-kpi-pass-sub').textContent = '0 сурагч';
+                document.getElementById('an-kpi-qual').textContent = '0%';
+                document.getElementById('an-kpi-qual-sub').textContent = '0 сурагч';
+                document.getElementById('an-best-q').textContent = 'Өгөгдөл алга';
+                document.getElementById('an-weak-q').textContent = 'Өгөгдөл алга';
+                document.getElementById('an-top-stu').textContent = 'Өгөгдөл алга';
+                document.getElementById('an-table-body').innerHTML = '';
+                if (anChartInstance) anChartInstance.destroy();
+                return;
+            }
+
+            const maxPossible = calcExamMaxScore(exam);
+            const percents = rows.map(s => Math.round((s.score / (s.max_score || maxPossible)) * 100));
+            const avg = Math.round(percents.reduce((a, b) => a + b, 0) / count);
+            const passCnt = percents.filter(p => p >= 60).length;
+            const qualCnt = percents.filter(p => p >= 80).length;
+            const scores = rows.map(s => s.score);
+
+            document.getElementById('an-kpi-avg').textContent = `${avg}%`;
+            document.getElementById('an-kpi-avg-sub').textContent = `Дээд: ${Math.max(...scores)} · Доод: ${Math.min(...scores)}`;
+            document.getElementById('an-kpi-pass').textContent = `${Math.round((passCnt / count) * 100)}%`;
+            document.getElementById('an-kpi-pass-sub').textContent = `${passCnt} / ${count} сурагч`;
+            document.getElementById('an-kpi-qual').textContent = `${Math.round((qualCnt / count) * 100)}%`;
+            document.getElementById('an-kpi-qual-sub').textContent = `${qualCnt} / ${count} сурагч`;
+
+            const topNames = rows.filter((_, i) => percents[i] >= 90).map(s => `${s.student_name} (${s.score})`);
+            document.getElementById('an-top-stu').textContent = topNames.length ? topNames.join(', ') : 'Одоогоор 90%+ алга';
+
+            // Дүнгийн хүснэгт
+            document.getElementById('an-table-body').innerHTML = rows.map((s, i) => {
+                const pct = percents[i];
+                const v = s.answers?._variant || 'А';
+                return `
+                    <tr>
+                        <td class="p-2 text-gray-400 font-bold">${i + 1}</td>
+                        <td class="p-2 font-semibold">${s.student_class}</td>
+                        <td class="p-2">${s.student_name}</td>
+                        <td class="p-2 text-center font-bold">${v}</td>
+                        <td class="p-2 text-center font-bold">${s.score}/${s.max_score || maxPossible}</td>
+                        <td class="p-2 text-center font-bold ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}">${pct}%</td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Асуулт тус бүрийн гүйцэтгэл (I, II, III)
+            const qStats = (exam.questions || []).map((q, idx) => {
+                let sumRatio = 0;
+                const label = q.part === 2 ? (q.label || `2.${idx + 1}`) : q.part === 3 ? (q.label || `З${idx + 1}`) : `#${idx + 1}`;
+                rows.forEach(s => {
+                    const ans = s.answers?.[q.id];
+                    if ((q.part || 1) === 1) {
+                        if (ans === q.answer) sumRatio += 1;
+                    } else if (q.part === 2) {
+                        const cm = q.sub_answers || {};
+                        const keys = Object.keys(cm);
+                        if (keys.length && ans && typeof ans === 'object') {
+                            const hit = keys.filter(k => String(ans[k] || '').trim() === String(cm[k]).trim()).length;
+                            sumRatio += hit / keys.length;
+                        }
+                    } else if (q.part === 3) {
+                        const m = q.max_score || 5;
+                        const val = parseFloat(ans || '0');
+                        if (!isNaN(val)) sumRatio += Math.min(Math.max(val, 0), m) / m;
+                    }
+                });
+                return { label, pct: Math.round((sumRatio / count) * 100) };
+            });
+
+            if (qStats.length) {
+                const sorted = [...qStats].sort((a, b) => b.pct - a.pct);
+                document.getElementById('an-best-q').textContent = `${sorted[0].label} (${sorted[0].pct}% зөв)`;
+                const weaks = qStats.filter(x => x.pct < 50).map(x => `${x.label} (${x.pct}%)`);
+                document.getElementById('an-weak-q').textContent = weaks.length ? weaks.join(', ') : '50%-аас доош алдсан асуулт алга';
+            }
+
+            const ctx = document.getElementById('an-chart').getContext('2d');
+            if (anChartInstance) anChartInstance.destroy();
+            anChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: qStats.map(x => x.label),
+                    datasets: [{
+                        data: qStats.map(x => x.pct),
+                        backgroundColor: qStats.map(x => x.pct < 50 ? '#ef4444' : x.pct < 80 ? '#f59e0b' : '#10b981'),
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, max: 100 } }
+                }
+            });
+        }
+
+        function exportAnalyticsCSV() {
+            if (!anSubmissions.length) return showToast('Экспортлох өгөгдөл алга', false);
+            let csv = '\uFEFFАнги,Сурагч,Хувилбар,Авсан оноо,Нийт оноо,Хувь (%)\n';
+            anSubmissions.forEach(s => {
+                const pct = Math.round((s.score / (s.max_score || 1)) * 100);
+                csv += `"${s.student_class}","${s.student_name}","${s.answers?._variant || 'А'}",${s.score},${s.max_score},${pct}\n`;
+            });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+            a.download = 'GTIS_Ur_Dun.csv';
+            a.click();
+        }
+
+        const _prevSwitchMainTab = switchMainTab;
+        switchMainTab = function(tab) {
+            _prevSwitchMainTab(tab);
+            if (tab === 'analytics') loadAnalyticsData();
+        };
+// ==================== STAGE 4: VOCAB QUIZ & LIVE BOARD ====================
+        let vocabTimer = null;
+
+        async function saveVocabQuiz() {
+            const title = document.getElementById('vocab-title').value.trim();
+            const rawLines = document.getElementById('vocab-lines').value.split('\n').map(x => x.trim()).filter(Boolean);
+            const pairs = rawLines.map(line => {
+                const idx = line.indexOf('-');
+                if (idx === -1) return null;
+                return { term: line.slice(0, idx).trim(), def: line.slice(idx + 1).trim() };
+            }).filter(p => p && p.term && p.def);
+
+            if (!title) return showToast('Сорилын нэр оруулна уу', false);
+            if (pairs.length < 4) return showToast('Дор хаяж 4 ширхэг "Нэр томъёо - Тодорхойлолт" оруулна уу', false);
+
+            const questions = pairs.map((p, i) => {
+                const distractors = pairs.filter((_, idx) => idx !== i).map(x => x.def);
+                for (let k = distractors.length - 1; k > 0; k--) {
+                    const j = Math.floor(Math.random() * (k + 1));
+                    [distractors[k], distractors[j]] = [distractors[j], distractors[k]];
+                }
+                const options = [p.def, ...distractors.slice(0, 3)];
+                for (let k = options.length - 1; k > 0; k--) {
+                    const j = Math.floor(Math.random() * (k + 1));
+                    [options[k], options[j]] = [options[j], options[k]];
+                }
+                return {
+                    id: i + 1,
+                    part: 1,
+                    q: `"${p.term}" гэж юу вэ?`,
+                    options,
+                    answer: options.indexOf(p.def),
+                    max_score: 1
+                };
+            });
+
+            const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+            const { data, error } = await sb.from('exams').insert({
+                teacher_id: currentUser.id,
+                title,
+                exam_type: 'vocab',
+                questions,
+                access_code: code
+            }).select().single();
+
+            if (error) return showToast('Алдаа: ' + error.message, false);
+            document.getElementById('vocab-title').value = '';
+            document.getElementById('vocab-lines').value = '';
+            showToast('Нэр томъёоны сорил үүслээ!');
+            await loadMyExams();
+            syncVocabSelector(data?.id);
+            await loadVocabLive();
+            openQrModal(code, title);
+        }
+
+        function syncVocabSelector(selectId = '') {
+            const sel = document.getElementById('vocab-exam-select');
+            if (!sel) return;
+            const list = myExams.filter(e => e.exam_type === 'vocab');
+            const prev = selectId || sel.value;
+            sel.innerHTML = list.length
+                ? list.map(e => `<option value="${e.id}">${e.title}</option>`).join('')
+                : `<option value="">Сорил алга</option>`;
+            if (prev && list.some(e => e.id === prev)) sel.value = prev;
+        }
+
+        function openSelectedVocabQr() {
+            const id = document.getElementById('vocab-exam-select')?.value;
+            const ex = myExams.find(e => e.id === id);
+            if (!ex) return showToast('Эхлээд сорил үүсгэнэ үү', false);
+            openQrModal(ex.access_code, ex.title);
+        }
+
+        async function loadVocabLive() {
+            syncVocabSelector();
+            const examId = document.getElementById('vocab-exam-select')?.value;
+            const tbody = document.getElementById('vocab-live-tbody');
+            const stats = document.getElementById('vocab-live-stats');
+            if (!examId || !tbody) {
+                if (tbody) tbody.innerHTML = '';
+                if (stats) stats.textContent = '0 сурагч өгсөн';
+                return;
+            }
+            const { data } = await sb.from('submissions').select('*').eq('exam_id', examId).order('score', { ascending: false });
+            const rows = data || [];
+            if (stats) stats.textContent = `${rows.length} сурагч өгсөн`;
+            tbody.innerHTML = rows.map((s, i) => {
+                const pct = Math.round((s.score / (s.max_score || 1)) * 100);
+                const t = s.created_at ? new Date(s.created_at).toLocaleTimeString('mn-MN', { hour: '2-digit', minute: '2-digit' }) : '-';
+                return `
+                    <tr>
+                        <td class="p-2 text-gray-400 font-bold">${i + 1}</td>
+                        <td class="p-2 font-semibold">${s.student_class}</td>
+                        <td class="p-2">${s.student_name}</td>
+                        <td class="p-2 text-center font-bold">${s.score}/${s.max_score}</td>
+                        <td class="p-2 text-center font-bold ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}">${pct}%</td>
+                        <td class="p-2 text-right text-gray-500">${t}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        const _vPrevSwitchMainTab = switchMainTab;
+        switchMainTab = function(tab) {
+            _vPrevSwitchMainTab(tab);
+            if (vocabTimer) { clearInterval(vocabTimer); vocabTimer = null; }
+            if (tab === 'vocab') {
+                loadVocabLive();
+                vocabTimer = setInterval(loadVocabLive, 10000);
+            }
+        };
+// ==================== FIX: VOCAB QUIZ (Олон төрлийн тусгаарлагч танина) ====================
+        saveVocabQuiz = async function() {
+            const title = document.getElementById('vocab-title').value.trim();
+            const rawLines = document.getElementById('vocab-lines').value.split('\n').map(x => x.trim()).filter(Boolean);
+            const pairs = rawLines.map(line => {
+                // Tab, -, –, —, :, ; аль нэгийг нь танина
+                const parts = line.split(/\t|–|—|-|:|;/);
+                if (parts.length < 2) return null;
+                const term = parts[0].trim();
+                const def = parts.slice(1).join(' ').trim();
+                return (term && def) ? { term, def } : null;
+            }).filter(Boolean);
+
+            if (!title) return showToast('Сорилын нэр оруулна уу', false);
+            if (pairs.length < 4) return showToast(`Дор хаяж 4 мөр хэрэгтэй (одоо ${pairs.length} зөв мөр танигдлаа)`, false);
+
+            const questions = pairs.map((p, i) => {
+                const distractors = pairs.filter((_, idx) => idx !== i).map(x => x.def);
+                for (let k = distractors.length - 1; k > 0; k--) {
+                    const j = Math.floor(Math.random() * (k + 1));
+                    [distractors[k], distractors[j]] = [distractors[j], distractors[k]];
+                }
+                const options = [p.def, ...distractors.slice(0, 3)];
+                for (let k = options.length - 1; k > 0; k--) {
+                    const j = Math.floor(Math.random() * (k + 1));
+                    [options[k], options[j]] = [options[j], options[k]];
+                }
+                return {
+                    id: i + 1,
+                    part: 1,
+                    q: `"${p.term}" гэж юу вэ?`,
+                    options,
+                    answer: options.indexOf(p.def),
+                    max_score: 1
+                };
+            });
+
+            const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+            const { data, error } = await sb.from('exams').insert({
+                teacher_id: currentUser.id,
+                title,
+                exam_type: 'vocab',
+                questions,
+                access_code: code
+            }).select().single();
+
+            if (error) return showToast('Алдаа: ' + error.message, false);
+            document.getElementById('vocab-title').value = '';
+            document.getElementById('vocab-lines').value = '';
+            showToast(`Нэр томъёоны сорил (${pairs.length} асуулт) үүслээ!`);
+            await loadMyExams();
+            syncVocabSelector(data?.id);
+            await loadVocabLive();
+            openQrModal(code, title);
+        };
+
+        // ==================== OMR IMAGE UPLOAD & PREVIEW ====================
+        let omrDetectedAnswers = {};
+
+        function syncOmrSelectors() {
+            const exSel = document.getElementById('omr-exam-select');
+            const clSel = document.getElementById('omr-class-select');
+            if (exSel && !exSel.innerHTML) exSel.innerHTML = myExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+            if (clSel && !clSel.innerHTML) clSel.innerHTML = myClasses.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+            syncOmrStudents();
+        }
+
+        function syncOmrStudents() {
+            const clId = document.getElementById('omr-class-select')?.value;
+            const stSel = document.getElementById('omr-student-select');
+            const cls = myClasses.find(c => c.id === clId);
+            if (!stSel) return;
+            const stus = cls ? (cls.students || []).sort((a, b) => a.roll_number - b.roll_number) : [];
+            stSel.innerHTML = stus.map(s => `<option value="${s.full_name}">${String(s.roll_number).padStart(2,'0')} ${s.full_name}</option>`).join('');
+        }
+
+        function handleOmrImage(ev) {
+            const file = ev.target.files?.[0];
+            if (!file) return;
+            syncOmrSelectors();
+            const status = document.getElementById('omr-status');
+            status.textContent = 'Зургийг боловсруулж байна...';
+
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.getElementById('omr-canvas');
+                const ctx = canvas.getContext('2d');
+                const maxW = 600;
+                const scale = Math.min(1, maxW / img.width);
+                canvas.width = img.width * scale;
+                canvas.height = img.height * scale;
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                // Контраст өсгөж харуулах (урьдчилан шалгах)
+                status.textContent = 'Зураг ачаалагдлаа! Доорх хариултыг шалгаад хадгална уу.';
+                renderOmrDetectedFields();
+            };
+            img.src = URL.createObjectURL(file);
+        }
+
+        function renderOmrDetectedFields() {
+            const examId = document.getElementById('omr-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            const grid = document.getElementById('omr-detected-grid');
+            if (!exam || !grid) return;
+
+            const p1 = (exam.questions || []).filter(q => (q.part || 1) === 1);
+            const letters = ['A', 'B', 'C', 'D'];
+            omrDetectedAnswers = {};
+            grid.innerHTML = p1.map((q, i) => `
+                <div class="flex items-center justify-between p-2 bg-white border rounded-lg">
+                    <span class="font-bold">#${i + 1}</span>
+                    <div class="flex gap-1">
+                        ${letters.map((l, oi) => `
+                            <button type="button" id="obtn_${q.id}_${oi}" onclick="pickOmrAns(${q.id}, ${oi})" class="w-6 h-6 rounded border font-bold bg-gray-50 text-gray-700">${l}</button>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function pickOmrAns(qid, val) {
+            omrDetectedAnswers[qid] = val;
+            [0, 1, 2, 3].forEach(oi => {
+                const b = document.getElementById(`obtn_${qid}_${oi}`);
+                if (b) b.className = oi === val ? 'w-6 h-6 rounded border font-bold bg-indigo-600 text-white border-indigo-600' : 'w-6 h-6 rounded border font-bold bg-gray-50 text-gray-700';
+            });
+        }
+
+        async function saveOmrSubmission() {
+            const examId = document.getElementById('omr-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            const clsId = document.getElementById('omr-class-select')?.value;
+            const cls = myClasses.find(c => c.id === clsId);
+            const stuName = document.getElementById('omr-student-select')?.value;
+            if (!exam || !cls || !stuName) return showToast('Шалгалт, анги, сурагчаа сонгоно уу', false);
+
+            let score = 0;
+            const p1 = (exam.questions || []).filter(q => (q.part || 1) === 1);
+            p1.forEach(q => { if (omrDetectedAnswers[q.id] === q.answer) score++; });
+            const max = calcExamMaxScore(exam);
+
+            const { error } = await sb.from('submissions').insert({
+                exam_id: exam.id,
+                student_name: stuName,
+                student_class: cls.name,
+                answers: omrDetectedAnswers,
+                score,
+                max_score: max,
+                source: 'omr'
+            });
+            if (error) return showToast('Алдаа: ' + error.message, false);
+            showToast(`${stuName} (${score}/${max}) OMR-оор хадгалагдлаа!`);
+            await loadEntrySubmissions();
+        }
+
+        // ==================== WORD (.doc) & POWERPOINT (.html slide) EXPORT ====================
+        function exportAnalyticsWord() {
+            if (!anSubmissions.length) return showToast('Экспортлох өгөгдөл алга', false);
+            const examId = document.getElementById('an-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            const html = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
+                <head><meta charset='utf-8'><title>GTIS Тайлан</title></head>
+                <body style="font-family:Arial,sans-serif;">
+                    <h2>${exam ? exam.title : 'Шалгалтын тайлан'}</h2>
+                    <p><b>Оролцсон сурагч:</b> ${document.getElementById('an-kpi-count').textContent} | 
+                       <b>Дундаж:</b> ${document.getElementById('an-kpi-avg').textContent} | 
+                       <b>Амжилт:</b> ${document.getElementById('an-kpi-pass').textContent} | 
+                       <b>Чанар:</b> ${document.getElementById('an-kpi-qual').textContent}</p>
+                    <p><b>Сайн эзэмшсэн:</b> ${document.getElementById('an-best-q').textContent}</p>
+                    <p><b>Анхаарах асуулт:</b> ${document.getElementById('an-weak-q').textContent}</p>
+                    <table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%;font-size:12px;">
+                        <tr style="background:#eef2ff;"><th>#</th><th>Анги</th><th>Сурагч</th><th>Оноо</th><th>%</th></tr>
+                        ${anSubmissions.map((s, i) => `
+                            <tr>
+                                <td>${i + 1}</td>
+                                <td>${s.student_class}</td>
+                                <td>${s.student_name}</td>
+                                <td align="center">${s.score}/${s.max_score}</td>
+                                <td align="center">${Math.round((s.score / (s.max_score || 1)) * 100)}%</td>
+                            </tr>
+                        `).join('')}
+                    </table>
+                </body></html>
+            `;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' }));
+            a.download = 'GTIS_Shalgalt_Tailan.doc';
+            a.click();
+        }
+
+        function exportAnalyticsSlides() {
+            if (!anSubmissions.length) return showToast('Экспортлох өгөгдөл алга', false);
+            const examId = document.getElementById('an-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            const html = `
+                <!DOCTYPE html><html lang="mn"><head><meta charset="utf-8"><title>GTIS Слайд тайлан</title>
+                <style>
+                    body{font-family:Arial,sans-serif;background:#111;margin:0;padding:20px;}
+                    .slide{width:960px;height:540px;background:#fff;margin:0 auto 24px;padding:48px;box-sizing:border-box;border-radius:16px;page-break-after:always;display:flex;flex-direction:column;justify-content:center;}
+                    h1{color:#312e81;font-size:40px;margin:0 0 12px;}
+                    .kpis{display:flex;gap:20px;margin-top:24px;}
+                    .kpi{flex:1;background:#eef2ff;padding:24px;border-radius:14px;text-align:center;}
+                    .kpi div:first-child{font-size:42px;font-weight:900;color:#4338ca;}
+                </style></head><body>
+                <div class="slide">
+                    <h1>${exam ? exam.title : 'Шалгалтын шинжилгээ'}</h1>
+                    <p style="font-size:18px;color:#555;">GTIS Exam — Автомат үр дүнгийн тайлан</p>
+                    <div class="kpis">
+                        <div class="kpi"><div>${document.getElementById('an-kpi-count').textContent}</div><div>Сурагч</div></div>
+                        <div class="kpi"><div>${document.getElementById('an-kpi-avg').textContent}</div><div>Дундаж</div></div>
+                        <div class="kpi"><div>${document.getElementById('an-kpi-pass').textContent}</div><div>Амжилт</div></div>
+                        <div class="kpi"><div>${document.getElementById('an-kpi-qual').textContent}</div><div>Чанар</div></div>
+                    </div>
+                </div>
+                <div class="slide">
+                    <h2 style="color:#312e81;font-size:28px;">Онцлох дүгнэлт</h2>
+                    <p style="font-size:20px;"><b>✅ Хамгийн сайн эзэмшсэн:</b> ${document.getElementById('an-best-q').textContent}</p>
+                    <p style="font-size:20px;"><b>⚠️ Цаашид анхаарах:</b> ${document.getElementById('an-weak-q').textContent}</p>
+                    <p style="font-size:20px;"><b>🏆 Шилдэг сурагчид:</b> ${document.getElementById('an-top-stu').textContent}</p>
+                </div>
+                </body></html>
+            `;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8;' }));
+            a.download = 'GTIS_Slide_Tailan.html';
+            a.click();
+        }
+// ==================== STAGE 1 UPGRADE: 4/5 OPTIONS, SKILL TAG, SHUFFLE ====================
+        addMcqField = function() {
+            const list = document.getElementById('mcq-list');
+            const idx = list.children.length + 1;
+            const optCount = parseInt(document.getElementById('new-part1-opts')?.value || '4');
+            const showE = optCount === 5;
+            const div = document.createElement('div');
+            div.className = 'mcq-item p-3 bg-gray-50 border rounded-xl space-y-2 text-xs';
+            div.innerHTML = `
+                <div class="flex flex-wrap justify-between items-center gap-2">
+                    <span class="font-bold text-gray-700">Асуулт ${idx}</span>
+                    <div class="flex items-center gap-2">
+                        <input type="text" class="mcq-skill px-2 py-1 border rounded-lg bg-white text-[11px] w-44" placeholder="Чадвар / Сэдэв (жнь: Энерги)">
+                        <button type="button" onclick="this.closest('.mcq-item').remove()" class="text-red-500"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </div>
+                <input type="text" class="mcq-q w-full p-2 border rounded-lg bg-white" placeholder="Асуултаа бичнэ үү">
+                <div class="grid grid-cols-2 gap-2">
+                    <input type="text" class="mcq-o0 p-2 border rounded-lg bg-white" placeholder="A сонголт">
+                    <input type="text" class="mcq-o1 p-2 border rounded-lg bg-white" placeholder="B сонголт">
+                    <input type="text" class="mcq-o2 p-2 border rounded-lg bg-white" placeholder="C сонголт">
+                    <input type="text" class="mcq-o3 p-2 border rounded-lg bg-white" placeholder="D сонголт">
+                    <input type="text" class="mcq-o4 p-2 border rounded-lg bg-white col-span-2 ${showE ? '' : 'hidden'}" placeholder="E сонголт">
+                </div>
+                <select class="mcq-ans p-2 border rounded-lg font-bold bg-white">
+                    <option value="0">Зөв хариу: A</option>
+                    <option value="1">Зөв хариу: B</option>
+                    <option value="2">Зөв хариу: C</option>
+                    <option value="3">Зөв хариу: D</option>
+                    <option value="4" class="mcq-ans-e ${showE ? '' : 'hidden'}">Зөв хариу: E</option>
+                </select>
+            `;
+            list.appendChild(div);
+        };
+
+        function togglePart1OptionsE() {
+            const showE = parseInt(document.getElementById('new-part1-opts')?.value || '4') === 5;
+            document.querySelectorAll('.mcq-o4').forEach(el => el.classList.toggle('hidden', !showE));
+            document.querySelectorAll('.mcq-ans-e').forEach(el => el.classList.toggle('hidden', !showE));
+            document.querySelectorAll('.mcq-ans').forEach(sel => {
+                if (!showE && sel.value === '4') sel.value = '0';
+            });
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        saveNewExam = async function() {
+            const title = document.getElementById('new-exam-title').value.trim();
+            if (!title) return showToast('Шалгалтын нэр оруулна уу', false);
+
+            const gradeLevel = document.getElementById('new-exam-grade')?.value || '10';
+            const variantCount = parseInt(document.getElementById('new-exam-variants')?.value || '1');
+            const optCount = parseInt(document.getElementById('new-part1-opts')?.value || '4');
+            const doShuffle = !!document.getElementById('new-exam-shuffle')?.checked;
+
+            const questions = [];
+            let nextId = 1;
+
+            document.querySelectorAll('.mcq-item').forEach(el => {
+                const q = el.querySelector('.mcq-q').value.trim();
+                const skill = el.querySelector('.mcq-skill')?.value.trim() || 'Ерөнхий';
+                const opts = [];
+                for (let n = 0; n < optCount; n++) {
+                    opts.push((el.querySelector('.mcq-o' + n)?.value || '').trim());
+                }
+                const ans = parseInt(el.querySelector('.mcq-ans').value);
+                if (q) questions.push({ id: nextId++, base_id: nextId - 1, part: 1, skill, q, options: opts, answer: ans, max_score: 1 });
+            });
+
+            const rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            document.querySelectorAll('.p2-item').forEach((el, idx) => {
+                const q = el.querySelector('.p2-q').value.trim() || `2.${idx + 1} даалгавар`;
+                const sub_answers = {};
+                let filledCount = 0;
+                rows.forEach(r => {
+                    const val = (el.querySelector(`.p2-ans-${r}`)?.value || '').trim();
+                    if (val !== '') { sub_answers[r] = val; filledCount++; }
+                });
+                questions.push({ id: nextId++, base_id: nextId - 1, part: 2, label: `2.${idx + 1}`, skill: 'ЭЕШ', q, sub_answers, max_score: Math.max(filledCount, 1) });
+            });
+
+            document.querySelectorAll('.p3-item').forEach((el, idx) => {
+                const q = el.querySelector('.p3-q').value.trim() || `Задгай ${idx + 1}`;
+                const max_score = parseInt(el.querySelector('.p3-max')?.value || '5') || 5;
+                questions.push({ id: nextId++, base_id: nextId - 1, part: 3, label: `Задгай ${idx + 1}`, skill: 'Задгай', q, max_score });
+            });
+
+            if (!questions.length) return showToast('Дор хаяж 1 асуулт нэмнэ үү', false);
+
+            // Хувилбар (А, Б, В, Г) үүсгэж хадгалах
+            const varLabels = ['А', 'Б', 'В', 'Г'].slice(0, variantCount);
+            const variant_maps = {};
+            if (doShuffle && variantCount > 1) {
+                const p1Base = questions.filter(x => x.part === 1);
+                varLabels.forEach((v, vi) => {
+                    if (vi === 0) {
+                        variant_maps[v] = p1Base.map(q => ({ base_id: q.base_id, answer: q.answer, options: q.options }));
+                    } else {
+                        const shuffledQs = shuffleArray(p1Base);
+                        variant_maps[v] = shuffledQs.map(q => {
+                            const origCorrectText = q.options[q.answer];
+                            const newOpts = shuffleArray(q.options);
+                            return { base_id: q.base_id, answer: newOpts.indexOf(origCorrectText), options: newOpts };
+                        });
+                    }
+                });
+            }
+
+            const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+            const fullTitle = `${title} (${gradeLevel}-р анги)`;
+            const { error } = await sb.from('exams').insert({
+                teacher_id: currentUser.id,
+                title: fullTitle,
+                exam_type: 'mcq',
+                questions: questions.map(q => ({ ...q, _meta: { gradeLevel, variantCount, optCount, shuffled: doShuffle, variant_maps } })),
+                access_code: code
+            });
+            if (error) return showToast('Алдаа: ' + error.message, false);
+
+            document.getElementById('new-exam-title').value = '';
+            document.getElementById('new-part2-count').value = 0;
+            document.getElementById('new-part3-count').value = 0;
+            renderPart2Fields();
+            renderPart3Fields();
+            showToast(`${fullTitle} — ${variantCount} хувилбартай амжилттай хадгалагдлаа!`);
+            await loadMyExams();
+            switchBankSub('list');
+            openQrModal(code, fullTitle);
+        };
+// ==================== STAGE 2: OMR ANSWER SHEET GENERATOR ====================
+        function toggleSheetClassSelect() {
+            const mode = document.getElementById('sheet-mode')?.value || 'blank';
+            const wrap = document.getElementById('sheet-class-wrap');
+            const sel = document.getElementById('sheet-class-select');
+            if (wrap) wrap.classList.toggle('hidden', mode !== 'prefill');
+            if (mode === 'prefill' && sel) {
+                sel.innerHTML = myClasses.map(c => `<option value="${c.id}">${c.name} (${(c.students || []).length} сурагч)</option>`).join('');
+            }
+        }
+
+        function parseClassGradeAndGroup(rawName) {
+            const norm = normalizeClassName(rawName || '');
+            const m = norm.match(/^(\d{1,2})([А-ЯЁ]?)/);
+            return {
+                grade: m ? m[1] : '',
+                group: m ? m[2] : ''
+            };
+        }
+
+        function buildSingleOmrCardHtml(exam, studentObj, perPage, p1Opts, p2Count) {
+            const letters = ['A', 'B', 'C', 'D', 'E'].slice(0, p1Opts);
+            const grades = ['6', '7', '8', '9', '10', '11', '12'];
+            const groups = ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ё'];
+            const digits = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+            const p1 = (exam.questions || []).filter(q => (q.part || 1) === 1);
+            const rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+            const isPre = !!studentObj;
+            const parsed = isPre ? parseClassGradeAndGroup(studentObj.class_name) : { grade: '', group: '' };
+            const codeStr = isPre ? String(studentObj.roll_number || 0).padStart(2, '0') : '';
+            const c1 = isPre ? codeStr[0] : '';
+            const c2 = isPre ? codeStr[1] : '';
+
+            const isCompact = perPage === 4;
+            const bubbleCls = isCompact ? 'w-3 h-3 text-[7px]' : 'w-4 h-4 text-[8px]';
+            const padCls = isCompact ? 'p-2.5' : 'p-5';
+            const qCols = isCompact ? 'grid-cols-2' : (perPage === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3');
+            const markerCls = isCompact ? 'w-3 h-3' : 'w-4 h-4';
+
+            const bubble = (txt, filled = false) =>
+                `<span class="${bubbleCls} rounded-full border border-black inline-flex items-center justify-center font-bold leading-none ${filled ? 'bg-black text-white' : 'bg-white text-black'}">${txt}</span>`;
+
+            return `
+                <div class="relative bg-white border border-gray-400 border-dashed ${padCls} box-border flex flex-col justify-between overflow-hidden" style="${perPage === 4 ? 'height:142mm;' : perPage === 2 ? 'height:142mm;' : 'min-height:282mm;'}">
+                    <!-- 4 булангийн хар маркер -->
+                    <div class="absolute top-1.5 left-1.5 ${markerCls} bg-black"></div>
+                    <div class="absolute top-1.5 right-1.5 ${markerCls} bg-black"></div>
+                    <div class="absolute bottom-1.5 left-1.5 ${markerCls} bg-black"></div>
+                    <div class="absolute bottom-1.5 right-1.5 ${markerCls} bg-black"></div>
+
+                    <!-- Дээд толгой хэсэг -->
+                    <div class="px-4 pt-1">
+                        <div class="text-center border-b-2 border-black pb-1 mb-2">
+                            <div class="${isCompact ? 'text-[11px]' : 'text-sm'} font-black uppercase tracking-wide">GTIS — ШАЛГАЛТЫН ХАРИУЛТЫН ХУУДАС</div>
+                            <div class="${isCompact ? 'text-[8px]' : 'text-[10px]'} font-bold text-gray-800 truncate">${exam.title}</div>
+                        </div>
+
+                        <div class="flex justify-between items-start gap-2 mb-2">
+                            <div class="flex-1 min-w-0">
+                                <div class="${isCompact ? 'text-[9px]' : 'text-xs'} font-bold mb-1">
+                                    Сурагчийн нэр: <span class="underline">${isPre ? studentObj.full_name : '____________________'}</span>
+                                </div>
+                                ${isPre ? `<div class="${isCompact ? 'text-[8px]' : 'text-[10px]'} font-semibold text-gray-700">Анги: ${studentObj.class_name} · Код: ${codeStr} (Зөвхөн хувилбар ба хариултаа будна)</div>` : `<div class="${isCompact ? 'text-[7px]' : 'text-[9px]'} text-gray-600">* Анги, Бүлэг, Код(1), Код(2), Хувилбарыг бүрэн будна уу.</div>`}
+                            </div>
+
+                            <!-- Хувилбар, Анги, Бүлэг, Код(1), Код(2) -->
+                            <div class="border border-black rounded p-1.5 flex gap-1.5 bg-gray-50/40 shrink-0">
+                                <div class="text-center">
+                                    <div class="${isCompact ? 'text-[6px]' : 'text-[8px]'} font-black mb-0.5">ХУВ</div>
+                                    <div class="flex flex-col gap-0.5">
+                                        ${['A','B','C','D'].map(v => bubble(v, false)).join('')}
+                                    </div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="${isCompact ? 'text-[6px]' : 'text-[8px]'} font-black mb-0.5">АНГ</div>
+                                    <div class="flex flex-col gap-0.5">
+                                        ${grades.map(g => bubble(g, isPre && parsed.grade === g)).join('')}
+                                    </div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="${isCompact ? 'text-[6px]' : 'text-[8px]'} font-black mb-0.5">БҮЛ</div>
+                                    <div class="flex flex-col gap-0.5">
+                                        ${groups.map(gr => bubble(gr, isPre && parsed.group === gr)).join('')}
+                                    </div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="${isCompact ? 'text-[6px]' : 'text-[8px]'} font-black mb-0.5">К(1)</div>
+                                    <div class="flex flex-col gap-0.5">
+                                        ${digits.map(d => bubble(d, isPre && c1 === d)).join('')}
+                                    </div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="${isCompact ? 'text-[6px]' : 'text-[8px]'} font-black mb-0.5">К(2)</div>
+                                    <div class="flex flex-col gap-0.5">
+                                        ${digits.map(d => bubble(d, isPre && c2 === d)).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- I хэсэг: Хариулт будах -->
+                        <div class="border-t border-black pt-1.5">
+                            <div class="${isCompact ? 'text-[8px]' : 'text-[10px]'} font-black uppercase mb-1">I ХЭСЭГ: ХАРИУЛТ БУДАХ</div>
+                            <div class="grid ${qCols} gap-x-3 gap-y-1">
+                                ${p1.map((q, i) => `
+                                    <div class="flex items-center gap-1">
+                                        <span class="${isCompact ? 'text-[8px] w-3.5' : 'text-[10px] w-5'} font-bold text-right">${i + 1}.</span>
+                                        <div class="flex gap-0.5">${letters.map(l => bubble(l, false)).join('')}</div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+
+                        ${p2Count > 0 ? `
+                        <div class="border-t border-black pt-1.5 mt-2">
+                            <div class="${isCompact ? 'text-[8px]' : 'text-[10px]'} font-black uppercase mb-1">II ХЭСЭГ: ЭЕШ (0–9)</div>
+                            <div class="grid ${p2Count > 1 ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
+                                ${Array.from({ length: p2Count }).map((_, idx) => `
+                                    <div class="border border-black rounded p-1">
+                                        <div class="text-[8px] font-bold mb-0.5">2.${idx + 1}</div>
+                                        ${rows.slice(0, isCompact ? 4 : 8).map(r => `
+                                            <div class="flex items-center gap-0.5 mb-0.5">
+                                                <span class="text-[7px] font-bold w-3 uppercase">${r}</span>
+                                                ${digits.map(d => bubble(d, false)).join('')}
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>` : ''}
+                    </div>
+                </div>
+            `;
+        }
+
+        printOmrSheet = function() {
+            const examId = document.getElementById('sheet-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            if (!exam) return showToast('Эхлээд шалгалтаа сонгоно уу', false);
+
+            const mode = document.getElementById('sheet-mode')?.value || 'blank';
+            const perPage = parseInt(document.getElementById('sheet-per-page')?.value || '1');
+            const p1Opts = parseInt(document.getElementById('sheet-part1-opts')?.value || '4');
+            const p2Count = parseInt(document.getElementById('sheet-part2-count')?.value || '0');
+
+            let items = [];
+            if (mode === 'prefill') {
+                const clsId = document.getElementById('sheet-class-select')?.value;
+                const cls = myClasses.find(c => c.id === clsId);
+                if (!cls) return showToast('Ангиа сонгоно уу', false);
+                items = (cls.students || [])
+                    .sort((a, b) => a.roll_number - b.roll_number)
+                    .map(s => ({ full_name: s.full_name, roll_number: s.roll_number, class_name: cls.name }));
+                if (!items.length) return showToast('Энэ ангид сурагч алга байна', false);
+            } else {
+                const cnt = parseInt(document.getElementById('sheet-blank-count')?.value || '1') || 1;
+                items = Array.from({ length: cnt }).map(() => null);
+            }
+
+            // A4 хуудас бүрээр бүлэглэх
+            const pages = [];
+            for (let i = 0; i < items.length; i += perPage) {
+                pages.push(items.slice(i, i + perPage));
+            }
+
+            const area = document.getElementById('print-area');
+            area.innerHTML = pages.map(pageItems => {
+                const gridCls = perPage === 4 ? 'grid grid-cols-2' : 'grid grid-cols-1';
+                return `
+                    <div class="${gridCls} w-full bg-white" style="page-break-after:always; width:210mm; height:296mm; box-sizing:border-box;">
+                        ${pageItems.map(st => buildSingleOmrCardHtml(exam, st, perPage, p1Opts, p2Count)).join('')}
+                    </div>
+                `;
+            }).join('');
+
+            area.classList.remove('hidden');
+            setTimeout(() => { window.print(); area.classList.add('hidden'); }, 250);
+        };
+
+// ==================== STAGE 3: AUTO OMR MARKER & BUBBLE READER ====================
+        let omrSourceImage = null;
+
+        function findCornerMarkers(imageData, w, h) {
+            const data = imageData.data;
+            const isDark = (x, y) => {
+                if (x < 0 || y < 0 || x >= w || y >= h) return false;
+                const i = (y * w + x) * 4;
+                const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                return gray < 110;
+            };
+
+            const findInQuadrant = (x0, y0, x1, y1) => {
+                let sumX = 0, sumY = 0, count = 0;
+                const step = 2;
+                for (let y = y0; y < y1; y += step) {
+                    for (let x = x0; x < x1; x += step) {
+                        if (isDark(x, y) && isDark(x + 2, y) && isDark(x, y + 2)) {
+                            sumX += x; sumY += y; count++;
+                        }
+                    }
+                }
+                if (count < 8) return null;
+                return { x: sumX / count, y: sumY / count };
+            };
+
+            const qw = Math.floor(w * 0.22);
+            const qh = Math.floor(h * 0.22);
+            return {
+                tl: findInQuadrant(0, 0, qw, qh),
+                tr: findInQuadrant(w - qw, 0, w, qh),
+                bl: findInQuadrant(0, h - qh, qw, h),
+                br: findInQuadrant(w - qw, h - qh, w, h)
+            };
+        }
+
+        function measureDarkness(ctx, cx, cy, r = 5) {
+            const d = ctx.getImageData(Math.max(0, cx - r), Math.max(0, cy - r), r * 2, r * 2).data;
+            let dark = 0, total = 0;
+            for (let i = 0; i < d.length; i += 4) {
+                const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                if (gray < 145) dark++;
+                total++;
+            }
+            return total ? dark / total : 0;
+        }
+
+        handleOmrImage = function(ev) {
+            const file = ev.target.files?.[0];
+            if (!file) return;
+            syncOmrSelectors();
+            const status = document.getElementById('omr-status');
+            status.textContent = 'Зургийг ачаалж, 4 маркер хайж байна...';
+
+            const img = new Image();
+            img.onload = () => {
+                omrSourceImage = img;
+                const canvas = document.getElementById('omr-canvas');
+                const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                const maxW = 700;
+                const scale = Math.min(1, maxW / img.width);
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                renderOmrDetectedFields();
+                runOmrAutoScan();
+            };
+            img.src = URL.createObjectURL(file);
+        };
+
+        function runOmrAutoScan() {
+            const canvas = document.getElementById('omr-canvas');
+            const badge = document.getElementById('omr-scan-badge');
+            const status = document.getElementById('omr-status');
+            if (!canvas || !omrSourceImage) return showToast('Эхлээд зураг сонгоно уу', false);
+
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(omrSourceImage, 0, 0, canvas.width, canvas.height);
+
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const m = findCornerMarkers(imgData, canvas.width, canvas.height);
+            const foundAll = m.tl && m.tr && m.bl && m.br;
+
+            // Олдсон маркерууд дээр ногоон хүрээ зурах
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 3;
+            [m.tl, m.tr, m.bl, m.br].forEach(pt => {
+                if (pt) {
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, 12, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            });
+
+            if (badge) {
+                badge.classList.remove('hidden');
+                badge.textContent = foundAll ? '4 маркер олдлоо ✓' : 'Маркер дутуу (гараар шалгана уу)';
+                badge.className = foundAll
+                    ? 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px]'
+                    : 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10px]';
+            }
+
+            if (!foundAll) {
+                status.textContent = 'Зураг хазайсан эсвэл маркер бүдэг байна — гараар дарж сонгоод хадгалж болно.';
+                return;
+            }
+
+            const leftX = m.tl.x;
+            const rightX = m.tr.x;
+            const topY = m.tl.y;
+            const botY = m.bl.y;
+            const bw = rightX - leftX;
+            const bh = botY - topY;
+
+            // 1. Багануудаас хамгийн харласан дугуйг олох туслах функц
+            const pickFromCol = (xRatio, yStartRatio, yStepRatio, items) => {
+                let bestIdx = -1, maxDark = 0.30;
+                items.forEach((val, idx) => {
+                    const bx = Math.round(leftX + bw * xRatio);
+                    const by = Math.round(topY + bh * (yStartRatio + idx * yStepRatio));
+                    const d = measureDarkness(ctx, bx, by, 4);
+                    // Уншсан цэгийг цэнхэрээр тэмдэглэх
+                    ctx.strokeStyle = 'rgba(59,130,246,0.45)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath(); ctx.arc(bx, by, 4, 0, Math.PI * 2); ctx.stroke();
+                    if (d > maxDark) { maxDark = d; bestIdx = idx; }
+                });
+                return bestIdx >= 0 ? items[bestIdx] : null;
+            };
+
+            // 2. ХУВИЛБАР, АНГИ, БҮЛЭГ, КОД(1), КОД(2) автоматаар унших
+            const detectedVar   = pickFromCol(0.555, 0.165, 0.022, ['A', 'B', 'C', 'D']);
+            const detectedGrade = pickFromCol(0.640, 0.165, 0.022, ['6', '7', '8', '9', '10', '11', '12']);
+            const detectedGroup = pickFromCol(0.715, 0.165, 0.022, ['А', 'Б', 'В', 'Г', 'Д', 'Е', 'Ё']);
+            const detectedC1    = pickFromCol(0.790, 0.165, 0.022, ['0','1','2','3','4','5','6','7','8','9']);
+            const detectedC2    = pickFromCol(0.865, 0.165, 0.022, ['0','1','2','3','4','5','6','7','8','9']);
+
+            // Хувилбар автоматаар сонгох
+            if (detectedVar) {
+                const vSel = document.getElementById('omr-variant-select');
+                if (vSel) vSel.value = detectedVar;
+            }
+
+            // Анги автоматаар тааруулах
+            let matchedClass = null;
+            if (detectedGrade) {
+                const targetClassName = normalizeClassName(detectedGrade + (detectedGroup || ''));
+                matchedClass = myClasses.find(c => normalizeClassName(c.name) === targetClassName)
+                    || myClasses.find(c => c.name.startsWith(detectedGrade));
+                if (matchedClass) {
+                    const cSel = document.getElementById('omr-class-select');
+                    if (cSel) {
+                        cSel.value = matchedClass.id;
+                        if (typeof syncOmrStudents === 'function') syncOmrStudents();
+                    }
+                }
+            }
+
+            // Код(1)+Код(2)-оор Сурагч автоматаар тааруулах
+            let matchedStudent = null;
+            if (matchedClass && (detectedC1 !== null || detectedC2 !== null)) {
+                const rollNum = parseInt((detectedC1 || '0') + (detectedC2 || '0'), 10);
+                matchedStudent = (matchedClass.students || []).find(s => Number(s.roll_number) === rollNum);
+                if (matchedStudent) {
+                    const sSel = document.getElementById('omr-student-select');
+                    if (sSel) sSel.value = matchedStudent.id;
+                }
+            }
+
+            // 3. I хэсгийн хариултуудыг автоматаар унших
+            const examId = document.getElementById('omr-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            if (exam) {
+                const p1 = (exam.questions || []).filter(q => (q.part || 1) === 1);
+                p1.forEach((q, idx) => {
+                    const col = idx % 2;
+                    const row = Math.floor(idx / 2);
+                    const baseX = leftX + bw * (col === 0 ? 0.14 : 0.60);
+                    const baseY = topY + bh * (0.48 + row * 0.045);
+                    let bestOpt = -1, maxDark = 0.32;
+
+                    for (let oi = 0; oi < 4; oi++) {
+                        const bx = Math.round(baseX + bw * oi * 0.055);
+                        const by = Math.round(baseY);
+                        const d = measureDarkness(ctx, bx, by, 5);
+                        if (d > maxDark) { maxDark = d; bestOpt = oi; }
+                    }
+                    if (bestOpt >= 0) pickOmrAns(q.id, bestOpt);
+                });
+            }
+
+            // Статус дээр юу таньснаа тодорхой харуулах
+            const summary = [];
+            summary.push(`Хувилбар: ${detectedVar || '?'}`);
+            summary.push(`Анги: ${matchedClass ? matchedClass.name : (detectedGrade || '?') + (detectedGroup || '')}`);
+            summary.push(`Код: ${(detectedC1 ?? '?')}${(detectedC2 ?? '?')}${matchedStudent ? ' (' + matchedStudent.full_name + ')' : ''}`);
+            status.textContent = `Уншлаа → ${summary.join(' | ')}. Зөрсөн бол дээрхээс засаад хадгална уу.`;
+        }
+
+// ==================== STAGE 3.2: PART 2 (OMR) + PART 3 (OPEN SCORE) ====================
+        let omrPart1Answers = {};
+        let omrPart2Answers = {};
+        let omrPart3Scores  = {};
+
+        function renderOmrDetectedFields() {
+            const box = document.getElementById('omr-detected-grid');
+            const examId = document.getElementById('omr-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            if (!box || !exam) return;
+
+            const qs = exam.questions || [];
+            const p1 = qs.filter(q => (q.part || 1) === 1);
+            const p2 = qs.filter(q => q.part === 2);
+            const p3 = qs.filter(q => q.part === 3);
+            const letters = ['A', 'B', 'C', 'D', 'E'];
+            const rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            const optCount = (p1[0]?.options?.length === 5) ? 5 : 4;
+
+            let html = '';
+
+            // I хэсэг
+            if (p1.length) {
+                html += `<div class="col-span-2 font-black text-[10px] uppercase text-gray-500 mt-1">I хэсэг: Сонгох тест</div>`;
+                html += p1.map((q, i) => {
+                    const picked = omrPart1Answers[q.id];
+                    return `
+                        <div class="flex items-center justify-between bg-white border rounded-lg px-2 py-1.5">
+                            <span class="font-bold text-gray-700">${i + 1}.</span>
+                            <div class="flex gap-1">
+                                ${letters.slice(0, optCount).map((l, oi) => `
+                                    <button type="button" onclick="pickOmrAns(${q.id}, ${oi})"
+                                        class="w-6 h-6 rounded-full text-[10px] font-bold border ${picked === oi ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-gray-50 text-gray-600 border-gray-300'}">${l}</button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // II хэсэг (ЭЕШ: a-h, 0-9)
+            if (p2.length) {
+                html += `<div class="col-span-2 font-black text-[10px] uppercase text-indigo-600 mt-3 border-t pt-2">II хэсэг: ЭЕШ (0–9 цифр)</div>`;
+                html += p2.map((q, idx) => {
+                    const sub = omrPart2Answers[q.id] || {};
+                    const activeRows = rows.filter(r => q.sub_answers && q.sub_answers[r] !== undefined);
+                    const useRows = activeRows.length ? activeRows : rows.slice(0, 4);
+                    return `
+                        <div class="col-span-2 bg-white border rounded-lg p-2 space-y-1">
+                            <div class="font-bold text-gray-800 text-[11px]">${q.label || ('2.' + (idx + 1))} — ${q.q || ''}</div>
+                            <div class="grid grid-cols-4 gap-1.5">
+                                ${useRows.map(r => `
+                                    <label class="flex items-center gap-1 text-[10px] font-bold text-gray-600">
+                                        <span class="uppercase w-3">${r}:</span>
+                                        <input type="text" maxlength="1" value="${sub[r] ?? ''}"
+                                            oninput="setOmrPart2(${q.id}, '${r}', this.value)"
+                                            class="w-full p-1 border rounded text-center font-bold bg-gray-50">
+                                    </label>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // III хэсэг (Задгай оноо)
+            if (p3.length) {
+                html += `<div class="col-span-2 font-black text-[10px] uppercase text-emerald-700 mt-3 border-t pt-2">III хэсэг: Задгай даалгаврын оноо</div>`;
+                html += p3.map((q, idx) => {
+                    const val = omrPart3Scores[q.id] ?? '';
+                    const max = q.max_score || 5;
+                    return `
+                        <div class="col-span-2 flex items-center justify-between bg-white border rounded-lg px-2.5 py-1.5">
+                            <span class="font-bold text-gray-700 text-[11px] truncate pr-2">${q.label || ('Задгай ' + (idx + 1))}</span>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <input type="number" min="0" max="${max}" value="${val}"
+                                    oninput="setOmrPart3(${q.id}, this.value, ${max})"
+                                    placeholder="0" class="w-12 p-1 border rounded text-center font-bold text-xs bg-emerald-50 border-emerald-200">
+                                <span class="text-[10px] font-bold text-gray-500">/ ${max}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            box.innerHTML = html || '<div class="col-span-2 text-gray-400">Энэ шалгалтад асуулт алга байна.</div>';
+        }
+
+        function pickOmrAns(qId, optIdx) {
+            omrPart1Answers[qId] = optIdx;
+            renderOmrDetectedFields();
+        }
+
+        function setOmrPart2(qId, rowKey, val) {
+            if (!omrPart2Answers[qId]) omrPart2Answers[qId] = {};
+            const cleaned = String(val || '').replace(/[^0-9]/g, '').slice(0, 1);
+            omrPart2Answers[qId][rowKey] = cleaned;
+        }
+
+        function setOmrPart3(qId, val, maxScore) {
+            const num = Math.max(0, Math.min(maxScore, Number(val) || 0));
+            omrPart3Scores[qId] = num;
+        }
+
+        // runOmrAutoScan-ийг II хэсэг автоматаар уншдаг болгон өргөтгөх
+        const _origRunOmrAutoScan = typeof runOmrAutoScan === 'function' ? runOmrAutoScan : null;
+        runOmrAutoScan = function() {
+            if (_origRunOmrAutoScan) _origRunOmrAutoScan();
+
+            const canvas = document.getElementById('omr-canvas');
+            const examId = document.getElementById('omr-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            if (!canvas || !omrSourceImage || !exam) return;
+
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const m = findCornerMarkers(imgData, canvas.width, canvas.height);
+            if (!(m.tl && m.tr && m.bl && m.br)) return;
+
+            const leftX = m.tl.x, rightX = m.tr.x, topY = m.tl.y, botY = m.bl.y;
+            const bw = rightX - leftX, bh = botY - topY;
+            const rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+            const p2 = (exam.questions || []).filter(q => q.part === 2);
+
+            // II хэсгийн (0-9) цифрийн сүлжээг автоматаар унших
+            p2.forEach((q, qIdx) => {
+                if (!omrPart2Answers[q.id]) omrPart2Answers[q.id] = {};
+                const blockX = leftX + bw * (qIdx % 2 === 0 ? 0.12 : 0.56);
+                const blockY = topY + bh * (0.72 + Math.floor(qIdx / 2) * 0.14);
+
+                rows.forEach((r, rIdx) => {
+                    if (!q.sub_answers || q.sub_answers[r] === undefined) return;
+                    let bestDigit = null, maxDark = 0.30;
+                    for (let d = 0; d <= 9; d++) {
+                        const bx = Math.round(blockX + bw * d * 0.032);
+                        const by = Math.round(blockY + bh * rIdx * 0.016);
+                        const dark = measureDarkness(ctx, bx, by, 3);
+                        if (dark > maxDark) { maxDark = dark; bestDigit = String(d); }
+                    }
+                    if (bestDigit !== null) omrPart2Answers[q.id][r] = bestDigit;
+                });
+            });
+
+            renderOmrDetectedFields();
+        };
+
+        // I + II + III хэсгийн нийлбэр оноог бодоод Supabase руу хадгалах
+        saveOmrSubmission = async function() {
+            const examId = document.getElementById('omr-exam-select')?.value;
+            const studentId = document.getElementById('omr-student-select')?.value;
+            const variant = document.getElementById('omr-variant-select')?.value || 'A';
+            const exam = myExams.find(e => e.id === examId);
+            if (!exam) return showToast('Шалгалтаа сонгоно уу', false);
+            if (!studentId) return showToast('Сурагчаа сонгоно уу', false);
+
+            let totalScore = 0, maxTotal = 0;
+            const answersPayload = {};
+
+            (exam.questions || []).forEach(q => {
+                const part = q.part || 1;
+                if (part === 1) {
+                    maxTotal += (q.max_score || 1);
+                    const picked = omrPart1Answers[q.id];
+                    answersPayload[q.id] = picked;
+                    if (picked !== undefined && Number(picked) === Number(q.answer)) {
+                        totalScore += (q.max_score || 1);
+                    }
+                } else if (part === 2) {
+                    const subKey = q.sub_answers || {};
+                    const subAns = omrPart2Answers[q.id] || {};
+                    answersPayload[q.id] = subAns;
+                    Object.keys(subKey).forEach(r => {
+                        maxTotal += 1;
+                        if (String(subAns[r] ?? '') === String(subKey[r])) totalScore += 1;
+                    });
+                } else if (part === 3) {
+                    const max = q.max_score || 5;
+                    const sc = Number(omrPart3Scores[q.id] || 0);
+                    maxTotal += max;
+                    totalScore += Math.max(0, Math.min(max, sc));
+                    answersPayload[q.id] = sc;
+                }
+            });
+
+            const pct = maxTotal > 0 ? Math.round((totalScore / maxTotal) * 100) : 0;
+            const clsId = document.getElementById('omr-class-select')?.value;
+            const cls = myClasses.find(c => c.id === clsId);
+            const st = cls?.students?.find(s => s.id === studentId);
+
+            const { error } = await sb.from('submissions').insert({
+                exam_id: exam.id,
+                student_name: st ? st.full_name : 'Сурагч',
+                class_name: cls ? cls.name : '',
+                variant,
+                score: totalScore,
+                max_score: maxTotal,
+                percentage: pct,
+                answers: answersPayload
+            });
+
+            if (error) return showToast('Хадгалах алдаа: ' + error.message, false);
+            showToast(`Амжилттай хадгаллаа! ${st ? st.full_name : ''} — ${totalScore}/${maxTotal} (${pct}%)`);
+
+            // Дараагийн цаасанд бэлдэж цэвэрлэх
+            omrPart1Answers = {};
+            omrPart2Answers = {};
+            omrPart3Scores = {};
+            renderOmrDetectedFields();
+        };
+
+// ==================== STAGE 3.3: COLORED RECOGNITION, IMAGE SAVE & AUTO MULTI-PRINT ====================
+        // 1. Хэвлэхдээ "1 A4 цаасанд: 2 эсвэл 4" сонгосон ч "Хоосон үеийн хувь" нь 1 байвал автоматаар 2/4 болгож дүүргэх
+        const _origPrintOmrSheet = typeof printOmrSheet === 'function' ? printOmrSheet : null;
+        printOmrSheet = function() {
+            const mode = document.getElementById('sheet-mode')?.value || 'blank';
+            const perPage = parseInt(document.getElementById('sheet-per-page')?.value || '1');
+            const cntEl = document.getElementById('sheet-blank-count');
+            if (mode === 'blank' && cntEl && parseInt(cntEl.value || '1') < perPage) {
+                cntEl.value = perPage;
+            }
+            if (_origPrintOmrSheet) _origPrintOmrSheet();
+        };
+
+        // 2. Танигдсан үед нэрийг нь ногоон/улбар шар өнгөтэй том карт болгож харуулах
+        const _origRunOmrAutoScan2 = typeof runOmrAutoScan === 'function' ? runOmrAutoScan : null;
+        runOmrAutoScan = function() {
+            if (_origRunOmrAutoScan2) _origRunOmrAutoScan2();
+
+            const status = document.getElementById('omr-status');
+            const clsId = document.getElementById('omr-class-select')?.value;
+            const stId = document.getElementById('omr-student-select')?.value;
+            const vSel = document.getElementById('omr-variant-select')?.value || 'A';
+            const cls = myClasses.find(c => c.id === clsId);
+            const st = cls?.students?.find(s => s.id === stId);
+
+            if (status) {
+                if (st) {
+                    status.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-black shadow-sm';
+                    status.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i> Танигдлаа: ${st.full_name} (${cls ? cls.name : ''}, Код ${String(st.roll_number || 0).padStart(2, '0')}, Хув ${vSel})`;
+                } else {
+                    status.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold';
+                    status.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-600"></i> Сурагчийн код танигдсангүй — дээрх сонголтоос гараар сонгоод хадгална уу.`;
+                }
+            }
+        };
+
+        // 3. Зургаа (задгай бичсэн хэсэгтэй нь) жижигрүүлж шахаад Supabase руу хамт хадгалах
+        function getCompressedOmrImage() {
+            const canvas = document.getElementById('omr-canvas');
+            if (!canvas || !omrSourceImage) return null;
+            return canvas.toDataURL('image/jpeg', 0.65);
+        }
+
+        saveOmrSubmission = async function() {
+            const examId = document.getElementById('omr-exam-select')?.value;
+            const studentId = document.getElementById('omr-student-select')?.value;
+            const variant = document.getElementById('omr-variant-select')?.value || 'A';
+            const exam = myExams.find(e => e.id === examId);
+            if (!exam) return showToast('Шалгалтаа сонгоно уу', false);
+            if (!studentId) return showToast('Сурагчаа сонгоно уу', false);
+
+            let totalScore = 0, maxTotal = 0;
+            const answersPayload = {};
+
+            (exam.questions || []).forEach(q => {
+                const part = q.part || 1;
+                if (part === 1) {
+                    maxTotal += (q.max_score || 1);
+                    const picked = omrPart1Answers[q.id];
+                    answersPayload[q.id] = picked;
+                    if (picked !== undefined && Number(picked) === Number(q.answer)) {
+                        totalScore += (q.max_score || 1);
+                    }
+                } else if (part === 2) {
+                    const subKey = q.sub_answers || {};
+                    const subAns = omrPart2Answers[q.id] || {};
+                    answersPayload[q.id] = subAns;
+                    Object.keys(subKey).forEach(r => {
+                        maxTotal += 1;
+                        if (String(subAns[r] ?? '') === String(subKey[r])) totalScore += 1;
+                    });
+                } else if (part === 3) {
+                    const max = q.max_score || 5;
+                    const sc = Number(omrPart3Scores[q.id] || 0);
+                    maxTotal += max;
+                    totalScore += Math.max(0, Math.min(max, sc));
+                    answersPayload[q.id] = sc;
+                }
+            });
+
+            const pct = maxTotal > 0 ? Math.round((totalScore / maxTotal) * 100) : 0;
+            const clsId = document.getElementById('omr-class-select')?.value;
+            const cls = myClasses.find(c => c.id === clsId);
+            const st = cls?.students?.find(s => s.id === studentId);
+            const imageData = getCompressedOmrImage();
+
+            const { error } = await sb.from('submissions').insert({
+                exam_id: exam.id,
+                student_name: st ? st.full_name : 'Сурагч',
+                class_name: cls ? cls.name : '',
+                variant,
+                score: totalScore,
+                max_score: maxTotal,
+                percentage: pct,
+                answers: answersPayload,
+                image_data: imageData
+            });
+
+            if (error) return showToast('Хадгалах алдаа: ' + error.message, false);
+            showToast(`Амжилттай хадгаллаа! ${st ? st.full_name : ''} — ${totalScore}/${maxTotal} (${pct}%)`);
+
+            omrPart1Answers = {};
+            omrPart2Answers = {};
+            omrPart3Scores = {};
+            renderOmrDetectedFields();
+        };
+
+</script>
+    <!-- END SECTION 12 -->
+    
+</body>
+</html>
