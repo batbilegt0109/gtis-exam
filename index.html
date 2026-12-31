@@ -4925,11 +4925,71 @@ saveClassToCloud = async function() {
     }
 };
 
-// 3. "Бүртгэгдсэн ангиуд" жагсаалтыг дарааллаар нь харуулах
-const _origLoadClassesForSort = loadClassesFromCloud;
+
+
+// ==================== ЖИНХЭНЭ ТУСДАА КОД БА НЭР (student_code / full_name) ====================
+
+// 1. Хуучин нийлсэн ("GTIS23030029 Азбилэг") өгөгдөл байсан ч автоматаар салгах туслах
+function parseCodeAndName(text) {
+    const t = (text || '').trim();
+    const parts = t.split(/\t|;|,/);
+    if (parts.length >= 2) {
+        const c0 = parts[0].trim();
+        const c1 = parts.slice(1).join(' ').trim();
+        if (/[A-Za-z0-9]/.test(c0) && /\d/.test(c0) && c1) return { code: c0, name: c1 };
+        if (/[A-Za-z0-9]/.test(c1) && /\d/.test(c1) && c0) return { code: c1, name: c0 };
+    }
+    const m = t.match(/^([A-Za-z0-9\-_]{3,})\s+(.+)$/);
+    if (m && /\d/.test(m[1])) return { code: m[1].trim(), name: m[2].trim() };
+    return { code: '', name: t };
+}
+
+// 2. Анги хадгалахдаа student_code болон full_name-ийг ТУСДАА баганад хадгалах
+saveClassToCloud = async function() {
+    const rawName = (document.getElementById('cls-name-input')?.value || '').trim();
+    const name = rawName.toLowerCase(); // Жижиг үсгээр хадгална
+    const lines = (document.getElementById('cls-students-input')?.value || '')
+        .split('\n').map(x => x.trim()).filter(Boolean);
+
+    if (!name || !lines.length) {
+        return showToast('Ангийн нэр болон сурагчдын жагсаалтаа оруулна уу', false);
+    }
+
+    try {
+        const { data: cls, error } = await sb
+            .from('classes')
+            .insert({ teacher_id: currentUser.id, name })
+            .select()
+            .single();
+        if (error) return showToast('Анги хадгалах алдаа: ' + error.message, false);
+
+        const rows = lines.map((line, i) => {
+            const parsed = parseCodeAndName(line);
+            return {
+                class_id: cls.id,
+                teacher_id: currentUser.id,
+                roll_number: i + 1,
+                student_code: parsed.code || String(i + 1).padStart(2, '0'),
+                full_name: parsed.name
+            };
+        });
+
+        const { error: stuErr } = await sb.from('students').insert(rows);
+        if (stuErr) return showToast('Сурагч хадгалах алдаа: ' + stuErr.message, false);
+
+        document.getElementById('cls-name-input').value = '';
+        document.getElementById('cls-students-input').value = '';
+        showToast(`${name} анги (${rows.length} сурагч) кодтойгоо тусдаа хадгалагдлаа!`);
+        await loadClassesFromCloud();
+    } catch (e) {
+        showToast('Алдаа: ' + e.message, false);
+    }
+};
+
+// 3. Бүртгэгдсэн ангиуд дээр Код ба Нэрийг тусдаа бейж болгож харуулах
+const _origLoadClassesSeparate = loadClassesFromCloud;
 loadClassesFromCloud = async function() {
-    await _origLoadClassesForSort();
-    myClasses = sortClassesByOrder(myClasses);
+    await _origLoadClassesSeparate();
     const list = document.getElementById('classes-list');
     if (!list || !myClasses.length) return;
     list.innerHTML = myClasses.map(c => {
@@ -4937,58 +4997,29 @@ loadClassesFromCloud = async function() {
         return `
             <div class="p-3.5 bg-gray-50 border rounded-xl">
                 <div class="flex justify-between items-center mb-2">
-                    <span class="font-bold text-gray-900">${c.name} (${stus.length} сурагч)</span>
+                    <span class="font-bold text-gray-900">${(c.name || '').toLowerCase()} (${stus.length} сурагч)</span>
                     <button onclick="deleteClassCloud('${c.id}')" class="text-red-500 text-[11px] font-bold">Устгах</button>
                 </div>
                 <div class="flex flex-wrap gap-1.5">
-                    ${stus.map(s => `<span class="px-2 py-0.5 bg-white border rounded-md text-[11px]">${String(s.roll_number).padStart(2,'0')} ${s.full_name}</span>`).join('')}
+                    ${stus.map(s => {
+                        const p = s.student_code ? { code: s.student_code, name: s.full_name } : parseCodeAndName(s.full_name);
+                        const codeBadge = p.code ? `<span class="font-mono font-bold text-indigo-700 mr-1">${p.code}</span>` : '';
+                        return `<span class="px-2 py-0.5 bg-white border rounded-md text-[11px]">${codeBadge}${p.name}</span>`;
+                    }).join('')}
                 </div>
             </div>
         `;
     }).join('');
 };
 
-// 4. "Оролцох ангиуд" (Нэр томъёоны сорил) дээр дарааллаар нь харуулах
-const _origPopulateVqClassesForSort = populateVqClasses;
-populateVqClasses = function() {
-    const box = document.getElementById('vq-classes-box');
-    if (!box) return;
-    box.innerHTML = `
-        <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 border border-indigo-200 cursor-pointer">
-            <input type="checkbox" id="vq-class-all" value="ALL" checked onchange="toggleAllVqClasses(this)"> Бүх анги
-        </label>
-    `;
-    const list = (typeof myClasses !== 'undefined' && Array.isArray(myClasses) && myClasses.length)
-        ? sortClassesByOrder(myClasses).map(c => c.name || c)
-        : ['6А','6Б','6В','7А','7Б','7В','8А','8Б','9А','10А','10Б','10В','10Г','10Д'];
-    list.forEach(cls => {
-        const lbl = document.createElement('label');
-        lbl.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gray-50 border border-gray-200 cursor-pointer';
-        lbl.innerHTML = `<input type="checkbox" class="vq-class-cb" value="${cls}" onchange="if(this.checked) document.getElementById('vq-class-all').checked=false;"> ${cls}`;
-        box.appendChild(lbl);
-    });
-};
-
-// ==================== КОД БА НЭРИЙГ ТУСДАА САЛГАХ (GTIS23030029 Азбилэг -> Код: GTIS23030029, Нэр: Азбилэг) ====================
-function splitCodeAndName(fullText) {
-    const t = (fullText || '').trim();
-    // "GTIS23030029 Азбилэг" эсвэл "101 Азбилэг" гэх мэт эхний үг нь код бол салгана
-    const m = t.match(/^([A-Za-z0-9\-_]{3,})\s+(.+)$/);
-    if (m && /\d/.test(m[1])) {
-        return { code: m[1].trim(), name: m[2].trim() };
-    }
-    return { code: '-', name: t };
-}
-
-// 1. Live самбар дээр "КОД" баганыг нэрнээс тусад нь харуулах + Нэрийг нуух чекбокс
-const _origLoadVocabLiveForCode = loadVocabLive;
+// 4. Live самбар дээр "student_code" болон "student_name"-ийг тусад нь харуулж, "Нэр нуух" чекбоксыг ажиллуулах
+const _origLoadLiveSeparate = loadVocabLive;
 loadVocabLive = async function() {
-    await _origLoadVocabLiveForCode();
+    await _origLoadLiveSeparate();
     const tbody = document.getElementById('vocab-live-tbody');
+    const stats = document.getElementById('vocab-live-stats');
     if (!tbody) return;
 
-    // Хэрэв "Нэр нуух (Зөвхөн кодоор)" товч байхгүй бол stats мөрийн хажууд нэмнэ
-    const stats = document.getElementById('vocab-live-stats');
     if (stats && !document.getElementById('toggle-hide-names')) {
         const lbl = document.createElement('label');
         lbl.className = 'inline-flex items-center gap-1.5 ml-3 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold cursor-pointer';
@@ -4996,43 +5027,23 @@ loadVocabLive = async function() {
         stats.insertAdjacentElement('afterend', lbl);
     }
 
-    // Мөр бүрийн нэрийг data-code / data-name болгон тэмдэглэх
     Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
         const nameTd = tr.children[2];
         if (!nameTd) return;
-        const { code, name } = splitCodeAndName(nameTd.textContent);
-        nameTd.dataset.code = code;
-        nameTd.dataset.name = name;
-        nameTd.innerHTML = code !== '-'
-            ? `<span class="font-mono text-[11px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded mr-1.5">${code}</span><span class="stu-real-name">${name}</span>`
-            : `<span class="stu-real-name">${name}</span>`;
+        const p = parseCodeAndName(nameTd.textContent);
+        nameTd.innerHTML = p.code
+            ? `<span class="font-mono text-[11px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded mr-1.5">${p.code}</span><span class="stu-real-name">${p.name}</span>`
+            : `<span class="stu-real-name">${p.name}</span>`;
     });
     applyLivePrivacyMask();
 };
 
-// "Нэр нуух" чекбоксыг дарахад зөвхөн код үлдэнэ (дэлгэц дээр дүн байршуулахад ашиглана)
 function applyLivePrivacyMask() {
     const hide = !!document.getElementById('toggle-hide-names')?.checked;
     document.querySelectorAll('#vocab-live-tbody .stu-real-name').forEach(el => {
         el.style.display = hide ? 'none' : 'inline';
     });
 }
-
-// ==================== СУРАГЧИЙН ШАЛГАЛТЫН ДЭЛГЭЦ ДЭЭР ЗӨВХӨН НЭРИЙГ НЬ ХАРУУЛАХ ====================
-// Сурагч ангиа сонгоод нэрээ хайх үед <option> эсвэл жагсаалтад "GTIS23030029 Азбилэг" биш зөвхөн "Азбилэг" харагдана
-const _origObserver = new MutationObserver(() => {
-    const stuSel = document.getElementById('stu-name-select') || document.getElementById('student-name-select');
-    if (!stuSel) return;
-    Array.from(stuSel.options).forEach(opt => {
-        if (!opt.value || opt.dataset.cleaned) return;
-        const { name } = (typeof splitCodeAndName === 'function')
-            ? splitCodeAndName(opt.textContent)
-            : { name: opt.textContent };
-        opt.textContent = name;
-        opt.dataset.cleaned = '1';
-    });
-});
-_origObserver.observe(document.body, { childList: true, subtree: true });
 
 </script>
     <!-- END SECTION 12 -->
