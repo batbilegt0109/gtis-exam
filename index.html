@@ -371,23 +371,7 @@ html.dark-mode .bg-indigo-50 {
 
                                 <div class="mb-4">
 
-                                 <!-- WORD (.docx) ТАТАХ + ШИНЭЭР ЭХЛЭХ / ЦЭВЭРЛЭХ (Тусдаа бүтэн мөр) -->
-<div class="mb-4 p-3 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/40 flex flex-wrap items-center justify-between gap-2">
-    <div class="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
-        <i class="fa-solid fa-file-word text-emerald-600"></i>
-        <span>Word (.docx) файлаас татах</span>
-        <span class="hidden sm:inline font-normal text-gray-500 text-[11px]">(Зөв хариу: сонголтын ард <code>*</code> эсвэл <code>Answer: B</code>)</span>
-    </div>
-    <div class="flex items-center gap-2">
-        <label class="cursor-pointer px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow">
-            <i class="fa-solid fa-upload mr-1"></i> Word сонгох
-            <input type="file" accept=".docx" onchange="importExamFromWord(event)" class="hidden">
-        </label>
-        <button type="button" onclick="clearNewExamForm()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-bold">
-            <i class="fa-solid fa-broom mr-1"></i> Цэвэрлэх / Шинэ
-        </button>
-    </div>
-</div>  
+                                
 
  <div class="flex justify-between items-center mb-2">
   
@@ -428,7 +412,7 @@ html.dark-mode .bg-indigo-50 {
                                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                                     <div>
                                         <label class="block font-bold text-gray-600 mb-1">Шалгалт</label>
-                                        <select id="sheet-exam-select" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
+                                        <select id="sheet-exam-select" onchange="syncSheetOptionsFromExam()" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
                                     </div>
                                     <div>
                                         <label class="block font-bold text-gray-600 mb-1">Хэвлэх горим</label>
@@ -4758,6 +4742,37 @@ renderExamsGrid = function() {
         editBtn.onclick = () => editSavedExam(e.id);
         btnRow.insertBefore(editBtn, btnRow.lastElementChild);
     });
+};
+
+// ==================== ХАРИУЛТЫН ХУУДАС: ШАЛГАЛТЫН МАТЕРИАЛААС АВТОМАТ ТАТАХ ====================
+function syncSheetOptionsFromExam() {
+    const examId = document.getElementById('sheet-exam-select')?.value;
+    const exam = myExams.find(e => e.id === examId);
+    if (!exam) return;
+
+    const qs = exam.questions || [];
+    const p1 = qs.filter(q => (q.part || 1) === 1);
+    const p2 = qs.filter(q => q.part === 2);
+
+    // 1. I хэсгийн сонголтын тоо (4 эсвэл 5)-г автоматаар тохируулах
+    const optSel = document.getElementById('sheet-part1-opts');
+    if (optSel && p1.length > 0) {
+        const optCount = p1[0]._meta?.optCount || (p1[0].options?.length === 5 ? 5 : 4);
+        optSel.value = String(optCount);
+    }
+
+    // 2. II хэсэг (ЭЕШ)-ийн бодлогын тоог автоматаар оруулах
+    const p2Input = document.getElementById('sheet-part2-count');
+    if (p2Input) {
+        p2Input.value = p2.length;
+    }
+}
+
+// "Хариултын хуудас" таб руу ороход шууд автоматаар тааруулж өгөх
+const _origSwitchBankSubForSheet = switchBankSub;
+switchBankSub = function(sub) {
+    _origSwitchBankSubForSheet(sub);
+    if (sub === 'sheet') syncSheetOptionsFromExam();
 };
 
 </script>
