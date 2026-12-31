@@ -3807,6 +3807,123 @@ async function createVocabQuiz() {
     openQrModal(code, cfg.title);
 }
 
+// ==================== СУРАГЧИЙН АНГИ/НЭР СОНГОЛТ + ЗОЧИН + ДАВХАРДАЛ ХАМГААЛАЛТ ====================
+let stuClassesData = [];
+let stuSubmittedKeys = new Set();
+
+async function populateStudentClassesAndLocks(exam) {
+    const sel = document.getElementById('stu-class-select');
+    if (!sel || !exam) return;
+
+    // 1. Тухайн шалгалтад аль хэдийн илгээсэн сурагчдын нэрийг татах
+    stuSubmittedKeys = new Set();
+    try {
+        const { data: subs } = await sb
+            .from('submissions')
+            .select('student_class, student_name')
+            .eq('exam_id', exam.id);
+        (subs || []).forEach(s => {
+            const k = `${normalizeClassName(s.student_class)}::${(s.student_name || '').trim().toLowerCase()}`;
+            stuSubmittedKeys.add(k);
+        });
+    } catch (e) {}
+
+    // 2. Тухайн багшийн бүртгэсэн анги, сурагчдыг татах
+    stuClassesData = [];
+    try {
+        const { data: cls } = await sb
+            .from('classes')
+            .select('id, name, students(id, full_name, roll_number)')
+            .eq('teacher_id', exam.teacher_id);
+        stuClassesData = cls || [];
+    } catch (e) {}
+
+    // Сорилын ангийн хязгаарлалт байвал шүүх
+    const meta = (exam.questions || [])[0]?._vq;
+    let filtered = stuClassesData;
+    if (meta && Array.isArray(meta.classes) && !meta.classes.includes('ALL')) {
+        filtered = stuClassesData.filter(c => meta.classes.some(mc => normalizeClassName(mc) === normalizeClassName(c.name)));
+    }
+
+    sel.innerHTML = `<option value="">-- Ангиа сонгоно уу --</option>`
+        + filtered.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+        + `<option value="GUEST">Зочин / Бусад (сонирхоод өгөх)</option>`;
+}
+
+function onStudentClassChange() {
+    const val = document.getElementById('stu-class-select')?.value || '';
+    const nameWrap = document.getElementById('stu-name-select-wrap');
+    const guestWrap = document.getElementById('stu-guest-wrap');
+    const nameSel = document.getElementById('stu-name-select');
+
+    if (val === 'GUEST') {
+        nameWrap.classList.add('hidden');
+        guestWrap.classList.remove('hidden');
+        return;
+    }
+    guestWrap.classList.add('hidden');
+    if (!val) {
+        nameWrap.classList.add('hidden');
+        return;
+    }
+
+    const cls = stuClassesData.find(c => String(c.id) === String(val));
+    const stus = (cls?.students || []).sort((a, b) => (a.roll_number || 0) - (b.roll_number || 0));
+    nameSel.innerHTML = `<option value="">-- Нэрээ сонгоно уу --</option>` + stus.map(s => {
+        const key = `${normalizeClassName(cls.name)}::${s.full_name.trim().toLowerCase()}`;
+        const done = stuSubmittedKeys.has(key);
+        return `<option value="${s.full_name}" ${done ? 'disabled' : ''}>${String(s.roll_number || '').padStart(2, '0')} ${s.full_name}${done ? ' (Өгсөн ✓)' : ''}</option>`;
+    }).join('');
+    nameWrap.classList.remove('hidden');
+}
+
+function getActiveStudentIdentity() {
+    const cVal = document.getElementById('stu-class-select')?.value || '';
+    if (cVal === 'GUEST') {
+        const gCls = normalizeClassName(document.getElementById('stu-class')?.value.trim() || 'ЗОЧИН');
+        const gName = (document.getElementById('stu-name')?.value || '').trim();
+        return { cls: gCls || 'ЗОЧИН', name: gName, isGuest: true };
+    }
+    const cls = stuClassesData.find(c => String(c.id) === String(cVal));
+    const name = (document.getElementById('stu-name-select')?.value || '').trim();
+    return { cls: cls ? normalizeClassName(cls.name) : '', name, isGuest: false };
+}
+
+// loadStudentExam-д анги, нэр таталтыг холбох
+const _origLoadStuExam = loadStudentExam;
+loadStudentExam = async function(code) {
+    await _origLoadStuExam(code);
+    if (activeStudentExam) await populateStudentClassesAndLocks(activeStudentExam);
+};
+
+// Шалгалт эхлэхдээ дахин давхардал шалгах
+const _origStartStu = startStudentExam;
+startStudentExam = async function() {
+    const id = getActiveStudentIdentity();
+    if (!id.cls || !id.name) return showToast('Анги болон нэрээ сонгоно уу', false);
+
+    // Зочин биш бол аль хэдийн өгсөн эсэхийг Supabase-ээс дахин шалгах
+    if (!id.isGuest && activeStudentExam) {
+        const { data: dup } = await sb
+            .from('submissions')
+            .select('id')
+            .eq('exam_id', activeStudentExam.id)
+            .eq('student_class', id.cls)
+            .eq('student_name', id.name)
+            .limit(1);
+        if (dup && dup.length > 0) {
+            return showToast('Энэ нэрээр шалгалт аль хэдийн илгээгдсэн байна!', false);
+        }
+    }
+
+    // Хуучин input-уудад утгыг нь дамжуулаад үргэлжлүүлэх
+    const oldCls = document.getElementById('stu-class');
+    const oldName = document.getElementById('stu-name');
+    if (oldCls) oldCls.value = id.cls;
+    if (oldName) oldName.value = id.name;
+    _origStartStu();
+};
+
 </script>
     <!-- END SECTION 12 -->
     
