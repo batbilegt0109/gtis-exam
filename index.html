@@ -4639,6 +4639,127 @@ loadVocabLive = async function() {
     }).join('');
 };
 
+// ==================== 1. WORD (.docx) БОДЛОГО (II ХЭСЭГ)-ИЙН A, B, C... ХАРИУГ АВТОМАТААР ТАНИХ ====================
+const _origImportWordForP2 = importExamFromWord;
+importExamFromWord = async function(event) {
+    await _origImportWordForP2(event);
+
+    // Бодлого бүрийн текстээс "A. 4  B. 0" гэх мэт хариуг шүүж A–H нүдэнд оруулна
+    document.querySelectorAll('.p2-item').forEach(card => {
+        const qInp = card.querySelector('.p2-q');
+        const txt = qInp?.value || '';
+        const matches = [...txt.matchAll(/\b([A-Ha-h])[\.\)\:]\s*(\d)\b/g)];
+        matches.forEach(m => {
+            const letter = m[1].toLowerCase();
+            const digit = m[2];
+            const ansInp = card.querySelector(`.p2-ans-${letter}`);
+            if (ansInp && !ansInp.value) ansInp.value = digit;
+        });
+    });
+};
+
+// ==================== 2. "МИНИЙ ШАЛГАЛТУУД" ДЭЭР "АСУУЛТ ХАРАХ / ЗАСАХ" ТОВЧ НЭМЭХ ====================
+function editSavedExam(examId) {
+    const exam = myExams.find(e => e.id === examId);
+    if (!exam) return showToast('Шалгалт олдсонгүй', false);
+
+    // Шалгалтын материал хэсэг рүү шилжих
+    switchBankSub('material');
+
+    const titleEl = document.getElementById('new-exam-title');
+    if (titleEl) titleEl.value = exam.title || '';
+
+    const qs = exam.questions || [];
+    const p1 = qs.filter(q => (q.part || 1) === 1);
+    const p2 = qs.filter(q => q.part === 2);
+    const p3 = qs.filter(q => q.part === 3);
+
+    // I хэсгийг дүүргэх
+    const mcqList = document.getElementById('mcq-list');
+    if (mcqList) {
+        mcqList.innerHTML = '';
+        p1.forEach(q => {
+            addMcqField();
+            const cards = document.querySelectorAll('.mcq-item');
+            const card = cards[cards.length - 1];
+            if (!card) return;
+            card.querySelector('.mcq-q').value = q.q || '';
+            (q.options || []).forEach((opt, oi) => {
+                const inp = card.querySelector('.mcq-o' + oi);
+                if (inp) inp.value = opt;
+            });
+            const ansSel = card.querySelector('.mcq-ans');
+            if (ansSel) ansSel.value = String(q.answer ?? 0);
+            const skillInp = card.querySelector('.mcq-skill');
+            if (skillInp && q.skill) skillInp.value = q.skill;
+        });
+    }
+
+    // II хэсгийг (ЭЕШ / Бодлого) дүүргэх
+    const p2c = document.getElementById('new-part2-count');
+    if (p2c) {
+        p2c.value = p2.length;
+        renderPart2Fields();
+        const p2Cards = document.querySelectorAll('.p2-item');
+        p2.forEach((q, idx) => {
+            const card = p2Cards[idx];
+            if (!card) return;
+            const qInp = card.querySelector('.p2-q');
+            if (qInp) qInp.value = q.q || '';
+            const sub = q.sub_answers || {};
+            Object.keys(sub).forEach(r => {
+                const inp = card.querySelector(`.p2-ans-${r.toLowerCase()}`);
+                if (inp) inp.value = sub[r];
+            });
+        });
+    }
+
+    // III хэсгийг (Задгай) дүүргэх
+    const p3c = document.getElementById('new-part3-count');
+    if (p3c) {
+        p3c.value = p3.length;
+        renderPart3Fields();
+        const p3Cards = document.querySelectorAll('.p3-item');
+        p3.forEach((q, idx) => {
+            const card = p3Cards[idx];
+            if (!card) return;
+            const qInp = card.querySelector('.p3-q');
+            if (qInp) qInp.value = q.q || '';
+            const maxInp = card.querySelector('.p3-max');
+            if (maxInp) maxInp.value = q.max_score || 5;
+        });
+    }
+
+    showToast(`"${exam.title}" шалгалтын асуултууд ачаалагдлаа. Засаад хадгалж болно!`);
+}
+
+// Миний шалгалтууд карт бүрт "Асуулт / Засах" товч нэмэх
+const _origRenderGridForEdit = renderExamsGrid;
+renderExamsGrid = function() {
+    _origRenderGridForEdit();
+    const q = (document.getElementById('exam-search').value || '').toLowerCase();
+    const list = myExams.filter(e => {
+        const matchText = e.title.toLowerCase().includes(q);
+        const g = e.exam_type === 'vocab' ? 'Нэр томъёо' : 'Шалгалт';
+        return matchText && (activeGradeFilter === 'Бүгд' || g === activeGradeFilter);
+    });
+    const grid = document.getElementById('exams-grid');
+    if (!grid || !list.length) return;
+
+    Array.from(grid.children).forEach((card, idx) => {
+        const e = list[idx];
+        if (!e) return;
+        const btnRow = card.querySelector('.border-t');
+        if (!btnRow || btnRow.querySelector('.btn-edit-exam')) return;
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn-edit-exam flex-1 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold';
+        editBtn.innerHTML = '<i class="fa-solid fa-pen-to-square mr-1"></i> Засах';
+        editBtn.onclick = () => editSavedExam(e.id);
+        btnRow.insertBefore(editBtn, btnRow.lastElementChild);
+    });
+};
+
 </script>
     <!-- END SECTION 12 -->
     
