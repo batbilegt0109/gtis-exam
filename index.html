@@ -4969,6 +4969,71 @@ populateVqClasses = function() {
     });
 };
 
+// ==================== КОД БА НЭРИЙГ ТУСДАА САЛГАХ (GTIS23030029 Азбилэг -> Код: GTIS23030029, Нэр: Азбилэг) ====================
+function splitCodeAndName(fullText) {
+    const t = (fullText || '').trim();
+    // "GTIS23030029 Азбилэг" эсвэл "101 Азбилэг" гэх мэт эхний үг нь код бол салгана
+    const m = t.match(/^([A-Za-z0-9\-_]{3,})\s+(.+)$/);
+    if (m && /\d/.test(m[1])) {
+        return { code: m[1].trim(), name: m[2].trim() };
+    }
+    return { code: '-', name: t };
+}
+
+// 1. Live самбар дээр "КОД" баганыг нэрнээс тусад нь харуулах + Нэрийг нуух чекбокс
+const _origLoadVocabLiveForCode = loadVocabLive;
+loadVocabLive = async function() {
+    await _origLoadVocabLiveForCode();
+    const tbody = document.getElementById('vocab-live-tbody');
+    if (!tbody) return;
+
+    // Хэрэв "Нэр нуух (Зөвхөн кодоор)" товч байхгүй бол stats мөрийн хажууд нэмнэ
+    const stats = document.getElementById('vocab-live-stats');
+    if (stats && !document.getElementById('toggle-hide-names')) {
+        const lbl = document.createElement('label');
+        lbl.className = 'inline-flex items-center gap-1.5 ml-3 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold cursor-pointer';
+        lbl.innerHTML = `<input type="checkbox" id="toggle-hide-names" onchange="applyLivePrivacyMask()" class="w-3.5 h-3.5 accent-amber-600"> Нэр нуух (зөвхөн кодоор)`;
+        stats.insertAdjacentElement('afterend', lbl);
+    }
+
+    // Мөр бүрийн нэрийг data-code / data-name болгон тэмдэглэх
+    Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
+        const nameTd = tr.children[2];
+        if (!nameTd) return;
+        const { code, name } = splitCodeAndName(nameTd.textContent);
+        nameTd.dataset.code = code;
+        nameTd.dataset.name = name;
+        nameTd.innerHTML = code !== '-'
+            ? `<span class="font-mono text-[11px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded mr-1.5">${code}</span><span class="stu-real-name">${name}</span>`
+            : `<span class="stu-real-name">${name}</span>`;
+    });
+    applyLivePrivacyMask();
+};
+
+// "Нэр нуух" чекбоксыг дарахад зөвхөн код үлдэнэ (дэлгэц дээр дүн байршуулахад ашиглана)
+function applyLivePrivacyMask() {
+    const hide = !!document.getElementById('toggle-hide-names')?.checked;
+    document.querySelectorAll('#vocab-live-tbody .stu-real-name').forEach(el => {
+        el.style.display = hide ? 'none' : 'inline';
+    });
+}
+
+// ==================== СУРАГЧИЙН ШАЛГАЛТЫН ДЭЛГЭЦ ДЭЭР ЗӨВХӨН НЭРИЙГ НЬ ХАРУУЛАХ ====================
+// Сурагч ангиа сонгоод нэрээ хайх үед <option> эсвэл жагсаалтад "GTIS23030029 Азбилэг" биш зөвхөн "Азбилэг" харагдана
+const _origObserver = new MutationObserver(() => {
+    const stuSel = document.getElementById('stu-name-select') || document.getElementById('student-name-select');
+    if (!stuSel) return;
+    Array.from(stuSel.options).forEach(opt => {
+        if (!opt.value || opt.dataset.cleaned) return;
+        const { name } = (typeof splitCodeAndName === 'function')
+            ? splitCodeAndName(opt.textContent)
+            : { name: opt.textContent };
+        opt.textContent = name;
+        opt.dataset.cleaned = '1';
+    });
+});
+_origObserver.observe(document.body, { childList: true, subtree: true });
+
 </script>
     <!-- END SECTION 12 -->
     
