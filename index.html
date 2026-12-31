@@ -1100,9 +1100,8 @@ html.dark-mode .bg-indigo-50 {
                 <i class="fa-solid fa-keyboard text-indigo-600"></i> 4. Ангийн нэр ба Сурагчийн нэр
             </h3>
             <ul class="list-disc pl-4 space-y-1 text-xs leading-relaxed">
-                <li>Ангийн нэрийг латинаар бичвэл цагаан толгойн дарааллаар хөрвөнө: <code>6a→6А</code>, <code>6b→6Б</code>, <code>6c→6В</code>, <code>6d→6Г</code>, <code>6e→6Д</code>, <code>6f→6Е</code>, <code>6g→6Ё</code>.</li>
-                <li>Кириллээр шууд бичвэл (жнь: <code>10ё</code>) тэр чигээрээ <code>10Ё</code> болж хадгалагдана.</li>
-                <li>Энэ хөрвүүлэлт зөвхөн <strong>ангийн нэрэнд</strong> үйлчлэх бөгөөд сурагчийн овог нэр, асуултын текст огт өөрчлөгдөхгүй.</li>
+                <li>Ангийн нэрийг бичсэн хэвээр нь <strong>жижиг үсгээр</strong> хадгална (жнь: <code>10b</code> → <code>10b</code>, <code>10Б</code> → <code>10б</code>).</li>
+                <li>Сурагчийн овог нэр болон асуултын текст огт өөрчлөгдөхгүй.</li>
             </ul>
         </div>
 
@@ -4791,14 +4790,23 @@ _finalAnalysisObserver.observe(document.body, { childList: true, subtree: true }
         try {
             if (typeof sb === 'undefined') return;
 
-            // 1. Хэрэв myExams хоосон бол шууд Supabase-аас татах
+            // Зөвхөн нэвтэрсэн багш байгаа үед тухайн багшийн л өгөгдлийг татах
+            if (typeof currentUser === 'undefined' || !currentUser?.id) return;
+
+            // 1. Хэрэв myExams хоосон бол зөвхөн энэ багшийн шалгалтыг татах
             if (!window.myExams || !myExams.length) {
-                const { data: ex } = await sb.from('exams').select('*');
+                const { data: ex } = await sb
+                    .from('exams')
+                    .select('*')
+                    .eq('teacher_id', currentUser.id);
                 if (ex && ex.length) window.myExams = ex;
             }
-            // 2. Хэрэв myClasses хоосон бол шууд Supabase-аас татах
+            // 2. Хэрэв myClasses хоосон бол зөвхөн энэ багшийн ангийг татах
             if (!window.myClasses || !myClasses.length) {
-                const { data: cl } = await sb.from('classes').select('*, students(*)');
+                const { data: cl } = await sb
+                    .from('classes')
+                    .select('*, students(*)')
+                    .eq('teacher_id', currentUser.id);
                 if (cl && cl.length) window.myClasses = cl;
             }
 
