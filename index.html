@@ -814,7 +814,7 @@
             </select>
         </div>
         <div>
-            <label class="block text-[10px] font-bold text-gray-500 mb-1">Хугацаа (мин, 0=хязгааргүй)</label>
+            <label class="block text-[10px] font-bold text-gray-500 mb-1">Хугацаа (мин)</label>
             <input id="vq-time" type="number" min="0" max="120" value="10"
                 class="w-full px-2 py-2 border border-gray-300 rounded-xl text-[11px] font-semibold">
         </div>
@@ -830,7 +830,7 @@
 
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         <div>
-            <label class="block text-[10px] font-bold text-gray-500 mb-1">Сорилоос гарвал (анти-хуулах)</label>
+            <label class="block text-[10px] font-bold text-gray-500 mb-1">Сорилоос гарвал </label>
             <select id="vq-leave" class="w-full px-2 py-2 border border-gray-300 rounded-xl text-[11px] font-semibold bg-white">
                 <option value="count">Гарсан тоог тоолж тэмдэглэх</option>
                 <option value="finish">Сорил шууд дуусах</option>
@@ -3726,6 +3726,67 @@ switchMainTab = function(tab) {
     _patchPrevSwitch(tab);
     if (tab === 'vocab' && typeof populateVqClasses === 'function') populateVqClasses();
 };
+
+async function createVocabQuiz() {
+    const cfg = getVocabQuizConfig();
+    if (!cfg.title) return showToast('Сорилын нэр оруулна уу', false);
+    if (cfg.words.length < 2) return showToast('Дор хаяж 2 үг оруулна уу', false);
+
+    const questions = cfg.words.map((w, i) => {
+        const dir = cfg.direction === 'mixed'
+            ? (i % 2 === 0 ? 'en-mn' : 'mn-en')
+            : cfg.direction;
+        const promptText = dir === 'en-mn' ? w.en : w.mn;
+        const correctMain = dir === 'en-mn' ? w.mn : w.en;
+        const validAnswers = dir === 'en-mn' ? (w.alts && w.alts.length ? w.alts : [w.mn]) : [w.en];
+
+        const pool = cfg.words.filter((_, idx) => idx !== i).map(x => dir === 'en-mn' ? x.mn : x.en);
+        for (let k = pool.length - 1; k > 0; k--) {
+            const j = Math.floor(Math.random() * (k + 1));
+            [pool[k], pool[j]] = [pool[j], pool[k]];
+        }
+        const options = [correctMain, ...pool.slice(0, 3)];
+        for (let k = options.length - 1; k > 0; k--) {
+            const j = Math.floor(Math.random() * (k + 1));
+            [options[k], options[j]] = [options[j], options[k]];
+        }
+
+        return {
+            id: i + 1,
+            part: 1,
+            q: promptText,
+            options,
+            answer: options.indexOf(correctMain),
+            valid_answers: validAnswers,
+            dir,
+            max_score: 1,
+            _vq: {
+                direction: cfg.direction,
+                mode: cfg.mode,
+                timeLimitMin: cfg.timeLimitMin,
+                typoMode: cfg.typoMode,
+                onLeave: cfg.onLeave,
+                classes: cfg.classes
+            }
+        };
+    });
+
+    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+    const { data, error } = await sb.from('exams').insert({
+        teacher_id: currentUser.id,
+        title: cfg.title,
+        exam_type: 'vocab',
+        questions,
+        access_code: code
+    }).select().single();
+
+    if (error) return showToast('Хадгалах алдаа: ' + error.message, false);
+    showToast(`"${cfg.title}" сорил (${cfg.words.length} үг) үүслээ!`);
+    await loadMyExams();
+    if (typeof syncVocabSelector === 'function') syncVocabSelector(data?.id);
+    if (typeof loadVocabLive === 'function') await loadVocabLive();
+    openQrModal(code, cfg.title);
+}
 
 </script>
     <!-- END SECTION 12 -->
