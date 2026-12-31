@@ -12,7 +12,8 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
         .hidden { display: none !important; }
@@ -350,7 +351,22 @@ html.dark-mode .bg-indigo-50 {
 
                                 <div class="mb-4">
                                     <div class="flex justify-between items-center mb-2">
-                                        <h3 class="text-xs font-black text-gray-800 uppercase">I хэсэг: Сонгох тест</h3>
+                                       <!-- WORD (.docx) ФАЙЛААС ШУУД ТАТАХ -->
+<div class="mb-4 p-4 rounded-xl border-2 border-dashed border-emerald-400/70 bg-emerald-50/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+    <div>
+        <div class="text-xs font-black text-emerald-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-file-word text-emerald-600 text-sm"></i> Word (.docx) файлаас автоматаар татах
+        </div>
+        <p class="text-[11px] text-gray-600 mt-0.5">
+            <code>A) / B) / C) / D)</code> сонголттой тест болон <code>Part 2: Бодлого</code> хэсгийг автоматаар задалж оруулна.
+        </p>
+    </div>
+    <label class="cursor-pointer shrink-0 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow">
+        <i class="fa-solid fa-upload mr-1"></i> Word файл сонгох
+        <input type="file" accept=".docx" onchange="importExamFromWord(event)" class="hidden">
+    </label>
+</div> 
+<h3 class="text-xs font-black text-gray-800 uppercase">I хэсэг: Сонгох тест</h3>
                                         <button type="button" onclick="addMcqField()" class="px-3 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold">
                                             + Асуулт нэмэх
                                         </button>
@@ -4229,6 +4245,178 @@ populateStudentClassesAndLocks = async function(exam) {
     sel.innerHTML = `<option value="">-- Ангиа сонгоно уу --</option>`
         + filtered.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
         + `<option value="GUEST">Зочин / Бусад (сонирхоод өгөх)</option>`;
+};
+
+// ==================== WORD (.docx) ФАЙЛААС ШАЛГАЛТ ТАТАХ ====================
+async function importExamFromWord(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (typeof mammoth === 'undefined') {
+        return showToast('Word уншигч сан ачаалагдаагүй байна. Интернетээ шалгаад дахин сэргээнэ үү.', false);
+    }
+
+    try {
+        showToast('Word файлыг уншиж байна...');
+        const arrayBuffer = await file.arrayBuffer();
+        const result = await mammoth.extractRawText({ arrayBuffer });
+        const rawText = (result.value || '').replace(/\r/g, '');
+        const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
+
+        if (!lines.length) return showToast('Word файл хоосон байна.', false);
+
+        // Эхний мөрийг шалгалтын нэр болгож автоматаар оруулах
+        const titleEl = document.getElementById('new-exam-title');
+        if (titleEl && !titleEl.value.trim()) {
+            titleEl.value = lines[0].slice(0, 80);
+        }
+
+        const mcqList = document.getElementById('mcq-list');
+        if (mcqList) mcqList.innerHTML = '';
+
+        let curQ = null;
+        let inPart2 = false;
+        const parsedMcqs = [];
+        const parsedPart2 = [];
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+
+            if (/^part\s*2/i.test(line) || /бодлого/i.test(line) && /^part/i.test(line)) {
+                if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
+                curQ = null;
+                inPart2 = true;
+                continue;
+            }
+
+            if (inPart2) {
+                parsedPart2.push(line);
+                continue;
+            }
+
+            // A) ..., B) ..., C) ..., D) ... мөрийг таних
+            const optMatch = line.match(/^([A-EА-Д])[\)\.\:]\s*(.+)/);
+            if (optMatch && curQ) {
+                curQ.opts.push(optMatch[2].trim());
+                if (curQ.opts.length >= 4) {
+                    parsedMcqs.push(curQ);
+                    curQ = null;
+                }
+                continue;
+            }
+
+            // Гарчиг мөрүүдийг алгасах
+            if (/^part\s*1/i.test(line) || (i === 0 && line === titleEl?.value)) continue;
+
+            // Шинэ асуултын мөр
+            if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
+            curQ = { q: line.replace(/^\d+[\.\)]\s*/, ''), opts: [] };
+        }
+        if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
+
+        // I хэсгийн талбаруудыг автоматаар дүүргэх
+        parsedMcqs.forEach(item => {
+            addMcqField();
+            const cards = document.querySelectorAll('.mcq-item');
+            const card = cards[cards.length - 1];
+            if (!card) return;
+            card.querySelector('.mcq-q').value = item.q;
+            item.opts.slice(0, 5).forEach((optText, idx) => {
+                const inp = card.querySelector('.mcq-o' + idx);
+                if (inp) inp.value = optText;
+            });
+        });
+
+        // II хэсэг (Бодлого) олдсон бол тоог нь тааруулж үүсгэх
+        if (parsedPart2.length > 0) {
+            const p2CountEl = document.getElementById('new-part2-count');
+            const p2Blocks = parsedPart2.join('\n').split(/(?=Бодлого\s*\d+)/i).filter(b => b.trim());
+            if (p2CountEl && p2Blocks.length > 0) {
+                p2CountEl.value = Math.min(p2Blocks.length, 10);
+                renderPart2Fields();
+                const p2Cards = document.querySelectorAll('.p2-item');
+                p2Blocks.forEach((txt, idx) => {
+                    const qInp = p2Cards[idx]?.querySelector('.p2-q');
+                    if (qInp) qInp.value = txt.replace(/\s+/g, ' ').trim();
+                });
+            }
+        }
+
+        event.target.value = '';
+        showToast(`Word файлаас ${parsedMcqs.length} тест${parsedPart2.length ? ' + II хэсэг' : ''} амжилттай татлаа! Зөв хариултаа шалгаад хадгална уу.`);
+    } catch (err) {
+        console.error(err);
+        showToast('Word файл уншихад алдаа гарлаа: ' + err.message, false);
+    }
+}
+
+// ==================== "МИНИЙ ШАЛГАЛТУУД" ДЭЭР ДУНДАЖ ОНОО ХАРУУЛАХ ====================
+let examStatsMap = {}; // exam_id -> { count, avgPct }
+
+async function loadExamCardStats() {
+    examStatsMap = {};
+    if (!myExams.length) return;
+    try {
+        const ids = myExams.map(e => e.id);
+        const { data } = await sb
+            .from('submissions')
+            .select('exam_id, score, max_score')
+            .in('exam_id', ids);
+
+        const agg = {};
+        (data || []).forEach(s => {
+            if (!agg[s.exam_id]) agg[s.exam_id] = { sumPct: 0, count: 0 };
+            const pct = (s.score / (s.max_score || 1)) * 100;
+            agg[s.exam_id].sumPct += pct;
+            agg[s.exam_id].count += 1;
+        });
+
+        Object.keys(agg).forEach(eid => {
+            examStatsMap[eid] = {
+                count: agg[eid].count,
+                avgPct: Math.round(agg[eid].sumPct / agg[eid].count)
+            };
+        });
+    } catch (e) {}
+}
+
+const _origLoadMyExamsForStats = loadMyExams;
+loadMyExams = async function() {
+    await _origLoadMyExamsForStats();
+    await loadExamCardStats();
+    renderExamsGrid();
+};
+
+const _origRenderExamsGridForStats = renderExamsGrid;
+renderExamsGrid = function() {
+    _origRenderExamsGridForStats();
+    const q = (document.getElementById('exam-search').value || '').toLowerCase();
+    const list = myExams.filter(e => {
+        const matchText = e.title.toLowerCase().includes(q);
+        const g = e.exam_type === 'vocab' ? 'Нэр томъёо' : 'Шалгалт';
+        return matchText && (activeGradeFilter === 'Бүгд' || g === activeGradeFilter);
+    });
+    const grid = document.getElementById('exams-grid');
+    if (!grid || !list.length) return;
+
+    Array.from(grid.children).forEach((card, idx) => {
+        const e = list[idx];
+        if (!e) return;
+        const st = examStatsMap[e.id];
+        const infoP = card.querySelector('p.text-xs');
+        if (!infoP) return;
+
+        if (st && st.count > 0) {
+            const badgeCls = st.avgPct >= 80
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : st.avgPct >= 60
+                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                    : 'bg-rose-50 text-rose-700 border-rose-200';
+            const badge = document.createElement('div');
+            badge.className = `inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-lg border text-[11px] font-bold ${badgeCls}`;
+            badge.innerHTML = `<i class="fa-solid fa-chart-line"></i> ${st.count} сурагч өгсөн · Дундаж: ${st.avgPct}%`;
+            infoP.insertAdjacentElement('afterend', badge);
+        }
+    });
 };
 
 </script>
