@@ -1992,12 +1992,23 @@ html.dark-mode .bg-indigo-50 {
             const clsVal = document.getElementById('an-class-filter')?.value || 'ALL';
             const varVal = document.getElementById('an-variant-filter')?.value || 'ALL';
 
-            const rows = anSubmissions.filter(s => {
+            const filteredRows = anSubmissions.filter(s => {
                 const matchCls = clsVal === 'ALL' || normalizeClassName(s.student_class) === clsVal;
                 const v = s.answers?._variant || 'А';
                 const matchVar = varVal === 'ALL' || v === varVal;
                 return matchCls && matchVar;
             });
+
+            // Нэг сурагч олон удаа өгсөн бол хамгийн өндөр оноотой ганц дүнг л авна
+            const bestMap = new Map();
+            filteredRows.forEach(s => {
+                const key = `${normalizeClassName(s.student_class)}::${(s.student_name || '').trim().toLowerCase()}`;
+                const prev = bestMap.get(key);
+                if (!prev || (Number(s.score) || 0) > (Number(prev.score) || 0)) {
+                    bestMap.set(key, s);
+                }
+            });
+            const rows = Array.from(bestMap.values()).sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
 
             const count = rows.length;
             document.getElementById('an-kpi-count').textContent = count;
