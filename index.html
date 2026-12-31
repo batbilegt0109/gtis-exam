@@ -5045,6 +5045,42 @@ function applyLivePrivacyMask() {
     });
 }
 
+// ==================== ХАРИУЛТЫН БҮРТГЭЛ + QR ДЭЭР ЗӨВХӨН НЭРИЙГ ХАРУУЛАХ ====================
+// 1. "GTIS23030029 Азбилэг" -> зөвхөн "Азбилэг" болгож цэвэрлэх (код нь цаанаа хадгалагдана)
+function getPureNameOnly(text) {
+    const t = (text || '').trim();
+    const m = t.match(/^(?:\d{1,3}\s+)?([A-Za-z0-9\-_]{3,})\s+(.+)$/);
+    if (m && /\d/.test(m[1])) return m[2].trim();
+    return t.replace(/^\d{1,3}\s+/, '').trim();
+}
+
+// 2. "Хариултын бүртгэл" (3-р зураг) дээрх сурагчдын товчийг "01 Азбилэг" гэж цэвэрхэн харуулах
+const _cleanGridObserver = new MutationObserver(() => {
+    // 3-р зураг шиг карт/товчнууд
+    document.querySelectorAll('#entry-students-grid button, #students-status-grid button, .student-chip').forEach(btn => {
+        if (btn.dataset.nameCleaned) return;
+        const raw = btn.textContent.trim();
+        const numMatch = raw.match(/^(\d{1,3})\s+/);
+        const pureName = getPureNameOnly(raw);
+        if (pureName && pureName !== raw) {
+            btn.title = raw; // Хулганаа аваачихад кодтойгоо бүтнээрээ харагдана
+            btn.textContent = numMatch ? `${numMatch[1]} ${pureName}` : pureName;
+        }
+        btn.dataset.nameCleaned = '1';
+    });
+
+    // QR-аар шалгалт өгөх үед сурагчийн сонголт (<select>) дээр зөвхөн нэр харагдуулах
+    document.querySelectorAll('#stu-name-select option, #student-name-select option, #qr-student-select option').forEach(opt => {
+        if (!opt.value || opt.dataset.nameCleaned) return;
+        const pureName = getPureNameOnly(opt.textContent);
+        if (pureName && pureName !== opt.textContent) {
+            opt.textContent = pureName;
+        }
+        opt.dataset.nameCleaned = '1';
+    });
+});
+_cleanGridObserver.observe(document.body, { childList: true, subtree: true });
+
 </script>
     <!-- END SECTION 12 -->
     
