@@ -5081,6 +5081,40 @@ const _cleanGridObserver = new MutationObserver(() => {
 });
 _cleanGridObserver.observe(document.body, { childList: true, subtree: true });
 
+// ==================== ҮР ДҮНГИЙН ШИНЖИЛГЭЭ ДЭЭР "НЭР НУУХ (ЗӨВХӨН КОДООР)" НЭМЭХ ====================
+function applyAnalysisPrivacyMask() {
+    const hide = !!document.getElementById('toggle-hide-names-analysis')?.checked;
+    document.querySelectorAll('.analysis-stu-name').forEach(el => {
+        el.style.display = hide ? 'none' : 'inline';
+    });
+}
+
+// "Үр дүнгийн шинжилгээ" таб руу ороход эсвэл дүн ачаалагдахад автоматаар чекбокс + код/нэр салгалт хийнэ
+const _analysisObserver = new MutationObserver(() => {
+    // 1. "Шинэчлэх" товчны хажууд "Нэр нуух (зөвхөн кодоор)" чекбокс нэмэх
+    const refreshBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Шинэчлэх') && b.closest('#tab-analysis, [id*="analysis"]'));
+    if (refreshBtn && !document.getElementById('toggle-hide-names-analysis')) {
+        const lbl = document.createElement('label');
+        lbl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold cursor-pointer mr-2';
+        lbl.innerHTML = `<input type="checkbox" id="toggle-hide-names-analysis" onchange="applyAnalysisPrivacyMask()" class="w-3.5 h-3.5 accent-amber-600"> Нэр нуух (зөвхөн кодоор)`;
+        refreshBtn.parentElement.insertBefore(lbl, refreshBtn);
+    }
+
+    // 2. "Сурагчдын дүнгийн хүснэгт"-ийн мөр бүрийн кодыг нэрнээс салгах
+    document.querySelectorAll('table tbody tr').forEach(tr => {
+        const td = tr.children[2];
+        if (!td || td.dataset.privacyWrapped || tr.closest('#vocab-live-tbody')) return;
+        const raw = td.textContent.trim();
+        const m = raw.match(/^([A-Za-z0-9\-_]{3,})\s+(.+)$/);
+        if (m && /\d/.test(m[1])) {
+            td.innerHTML = `<span class="font-mono text-[11px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded mr-1.5">${m[1]}</span><span class="analysis-stu-name">${m[2]}</span>`;
+            td.dataset.privacyWrapped = '1';
+        }
+    });
+    applyAnalysisPrivacyMask();
+});
+_analysisObserver.observe(document.body, { childList: true, subtree: true });
+
 </script>
     <!-- END SECTION 12 -->
     
