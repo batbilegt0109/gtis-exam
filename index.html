@@ -1379,72 +1379,7 @@ html.dark-mode .bg-indigo-50 {
             `).join('');
         }
 
-        async function saveNewExam() {
-            const title = document.getElementById('new-exam-title').value.trim();
-            if (!title) return showToast('Шалгалтын нэр оруулна уу', false);
-
-            const questions = [];
-            let nextId = 1;
-
-            // I хэсэг: Сонгох тест
-            document.querySelectorAll('.mcq-item').forEach(el => {
-                const q = el.querySelector('.mcq-q').value.trim();
-                const opts = [0,1,2,3].map(n => el.querySelector('.mcq-o'+n).value.trim());
-                const ans = parseInt(el.querySelector('.mcq-ans').value);
-                if (q) questions.push({ id: nextId++, part: 1, q, options: opts, answer: ans, max_score: 1 });
-            });
-
-            // II хэсэг: ЭЕШ (a-h, 0-9)
-            const rows = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
-            document.querySelectorAll('.p2-item').forEach((el, idx) => {
-                const q = el.querySelector('.p2-q').value.trim() || `2.${idx + 1} даалгавар`;
-                const sub_answers = {};
-                let filledCount = 0;
-                rows.forEach(r => {
-                    const val = (el.querySelector(`.p2-ans-${r}`)?.value || '').trim();
-                    if (val !== '') { sub_answers[r] = val; filledCount++; }
-                });
-                questions.push({
-                    id: nextId++,
-                    part: 2,
-                    label: `2.${idx + 1}`,
-                    q,
-                    sub_answers,
-                    max_score: Math.max(filledCount, 1)
-                });
-            });
-
-            // III хэсэг: Задгай
-            document.querySelectorAll('.p3-item').forEach((el, idx) => {
-                const q = el.querySelector('.p3-q').value.trim() || `Задгай ${idx + 1}`;
-                const max_score = parseInt(el.querySelector('.p3-max')?.value || '5') || 5;
-                questions.push({
-                    id: nextId++,
-                    part: 3,
-                    label: `Задгай ${idx + 1}`,
-                    q,
-                    max_score
-                });
-            });
-
-            if (!questions.length) return showToast('Дор хаяж 1 асуулт нэмнэ үү', false);
-            const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-            const { error } = await sb.from('exams').insert({
-                teacher_id: currentUser.id, title, exam_type: 'mcq', questions, access_code: code
-            });
-            if (error) return showToast('Алдаа: ' + error.message, false);
-
-            document.getElementById('new-exam-title').value = '';
-            document.getElementById('new-part2-count').value = 0;
-            document.getElementById('new-part3-count').value = 0;
-            renderPart2Fields();
-            renderPart3Fields();
-            showToast('I, II, III хэсэгтэй шалгалт амжилттай хадгалагдлаа!');
-            await loadMyExams();
-            switchBankSub('list');
-            openQrModal(code, title);
-        }
-
+        
         async function deleteExam(id) {
             if (!confirm('Энэ шалгалтыг устгах уу?')) return;
             await sb.from('exams').delete().eq('id', id);
@@ -2424,32 +2359,7 @@ html.dark-mode .bg-indigo-50 {
             });
         }
 
-        async function saveOmrSubmission() {
-            const examId = document.getElementById('omr-exam-select')?.value;
-            const exam = myExams.find(e => e.id === examId);
-            const clsId = document.getElementById('omr-class-select')?.value;
-            const cls = myClasses.find(c => c.id === clsId);
-            const stuName = document.getElementById('omr-student-select')?.value;
-            if (!exam || !cls || !stuName) return showToast('Шалгалт, анги, сурагчаа сонгоно уу', false);
-
-            let score = 0;
-            const p1 = (exam.questions || []).filter(q => (q.part || 1) === 1);
-            p1.forEach(q => { if (omrDetectedAnswers[q.id] === q.answer) score++; });
-            const max = calcExamMaxScore(exam);
-
-            const { error } = await sb.from('submissions').insert({
-                exam_id: exam.id,
-                student_name: stuName,
-                student_class: cls.name,
-                answers: omrDetectedAnswers,
-                score,
-                max_score: max,
-                source: 'omr'
-            });
-            if (error) return showToast('Алдаа: ' + error.message, false);
-            showToast(`${stuName} (${score}/${max}) OMR-оор хадгалагдлаа!`);
-            await loadEntrySubmissions();
-        }
+        
 
         // ==================== WORD (.doc) & POWERPOINT (.html slide) EXPORT ====================
         function exportAnalyticsWord() {
@@ -3186,69 +3096,7 @@ html.dark-mode .bg-indigo-50 {
             renderOmrDetectedFields();
         };
 
-        // I + II + III хэсгийн нийлбэр оноог бодоод Supabase руу хадгалах
-        saveOmrSubmission = async function() {
-            const examId = document.getElementById('omr-exam-select')?.value;
-            const studentId = document.getElementById('omr-student-select')?.value;
-            const variant = document.getElementById('omr-variant-select')?.value || 'A';
-            const exam = myExams.find(e => e.id === examId);
-            if (!exam) return showToast('Шалгалтаа сонгоно уу', false);
-            if (!studentId) return showToast('Сурагчаа сонгоно уу', false);
-
-            let totalScore = 0, maxTotal = 0;
-            const answersPayload = {};
-
-            (exam.questions || []).forEach(q => {
-                const part = q.part || 1;
-                if (part === 1) {
-                    maxTotal += (q.max_score || 1);
-                    const picked = omrPart1Answers[q.id];
-                    answersPayload[q.id] = picked;
-                    if (picked !== undefined && Number(picked) === Number(q.answer)) {
-                        totalScore += (q.max_score || 1);
-                    }
-                } else if (part === 2) {
-                    const subKey = q.sub_answers || {};
-                    const subAns = omrPart2Answers[q.id] || {};
-                    answersPayload[q.id] = subAns;
-                    Object.keys(subKey).forEach(r => {
-                        maxTotal += 1;
-                        if (String(subAns[r] ?? '') === String(subKey[r])) totalScore += 1;
-                    });
-                } else if (part === 3) {
-                    const max = q.max_score || 5;
-                    const sc = Number(omrPart3Scores[q.id] || 0);
-                    maxTotal += max;
-                    totalScore += Math.max(0, Math.min(max, sc));
-                    answersPayload[q.id] = sc;
-                }
-            });
-
-            const pct = maxTotal > 0 ? Math.round((totalScore / maxTotal) * 100) : 0;
-            const clsId = document.getElementById('omr-class-select')?.value;
-            const cls = myClasses.find(c => c.id === clsId);
-            const st = cls?.students?.find(s => s.id === studentId);
-
-            const { error } = await sb.from('submissions').insert({
-                exam_id: exam.id,
-                student_name: st ? st.full_name : 'Сурагч',
-                class_name: cls ? cls.name : '',
-                variant,
-                score: totalScore,
-                max_score: maxTotal,
-                percentage: pct,
-                answers: answersPayload
-            });
-
-            if (error) return showToast('Хадгалах алдаа: ' + error.message, false);
-            showToast(`Амжилттай хадгаллаа! ${st ? st.full_name : ''} — ${totalScore}/${maxTotal} (${pct}%)`);
-
-            // Дараагийн цаасанд бэлдэж цэвэрлэх
-            omrPart1Answers = {};
-            omrPart2Answers = {};
-            omrPart3Scores = {};
-            renderOmrDetectedFields();
-        };
+        
 
 // ==================== STAGE 3.3: COLORED RECOGNITION, IMAGE SAVE & AUTO MULTI-PRINT ====================
         // 1. Хэвлэхдээ "1 A4 цаасанд: 2 эсвэл 4" сонгосон ч "Хоосон үеийн хувь" нь 1 байвал автоматаар 2/4 болгож дүүргэх
@@ -3858,66 +3706,7 @@ switchMainTab = function(tab) {
     if (tab === 'vocab' && typeof populateVqClasses === 'function') populateVqClasses();
 };
 
-async function createVocabQuiz() {
-    const cfg = getVocabQuizConfig();
-    if (!cfg.title) return showToast('Сорилын нэр оруулна уу', false);
-    if (cfg.words.length < 2) return showToast('Дор хаяж 2 үг оруулна уу', false);
 
-    const questions = cfg.words.map((w, i) => {
-        const dir = cfg.direction === 'mixed'
-            ? (i % 2 === 0 ? 'en-mn' : 'mn-en')
-            : cfg.direction;
-        const promptText = dir === 'en-mn' ? w.en : w.mn;
-        const correctMain = dir === 'en-mn' ? w.mn : w.en;
-        const validAnswers = dir === 'en-mn' ? (w.alts && w.alts.length ? w.alts : [w.mn]) : [w.en];
-
-        const pool = cfg.words.filter((_, idx) => idx !== i).map(x => dir === 'en-mn' ? x.mn : x.en);
-        for (let k = pool.length - 1; k > 0; k--) {
-            const j = Math.floor(Math.random() * (k + 1));
-            [pool[k], pool[j]] = [pool[j], pool[k]];
-        }
-        const options = [correctMain, ...pool.slice(0, 3)];
-        for (let k = options.length - 1; k > 0; k--) {
-            const j = Math.floor(Math.random() * (k + 1));
-            [options[k], options[j]] = [options[j], options[k]];
-        }
-
-        return {
-            id: i + 1,
-            part: 1,
-            q: promptText,
-            options,
-            answer: options.indexOf(correctMain),
-            valid_answers: validAnswers,
-            dir,
-            max_score: 1,
-            _vq: {
-                direction: cfg.direction,
-                mode: cfg.mode,
-                timeLimitMin: cfg.timeLimitMin,
-                typoMode: cfg.typoMode,
-                onLeave: cfg.onLeave,
-                classes: cfg.classes
-            }
-        };
-    });
-
-    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-    const { data, error } = await sb.from('exams').insert({
-        teacher_id: currentUser.id,
-        title: cfg.title,
-        exam_type: 'vocab',
-        questions,
-        access_code: code
-    }).select().single();
-
-    if (error) return showToast('Хадгалах алдаа: ' + error.message, false);
-    showToast(`"${cfg.title}" сорил (${cfg.words.length} үг) үүслээ!`);
-    await loadMyExams();
-    if (typeof syncVocabSelector === 'function') syncVocabSelector(data?.id);
-    if (typeof loadVocabLive === 'function') await loadVocabLive();
-    openQrModal(code, cfg.title);
-}
 
 // ==================== СУРАГЧИЙН АНГИ/НЭР СОНГОЛТ + ЗОЧИН + ДАВХАРДАЛ ХАМГААЛАЛТ ====================
 let stuClassesData = [];
@@ -4328,107 +4117,7 @@ populateStudentClassesAndLocks = async function(exam) {
         + `<option value="GUEST">Зочин / Бусад (сонирхоод өгөх)</option>`;
 };
 
-// ==================== WORD (.docx) ФАЙЛААС ШАЛГАЛТ ТАТАХ ====================
-async function importExamFromWord(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (typeof mammoth === 'undefined') {
-        return showToast('Word уншигч сан ачаалагдаагүй байна. Интернетээ шалгаад дахин сэргээнэ үү.', false);
-    }
 
-    try {
-        showToast('Word файлыг уншиж байна...');
-        const arrayBuffer = await file.arrayBuffer();
-        const result = await mammoth.extractRawText({ arrayBuffer });
-        const rawText = (result.value || '').replace(/\r/g, '');
-        const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
-
-        if (!lines.length) return showToast('Word файл хоосон байна.', false);
-
-        // Эхний мөрийг шалгалтын нэр болгож автоматаар оруулах
-        const titleEl = document.getElementById('new-exam-title');
-        if (titleEl && !titleEl.value.trim()) {
-            titleEl.value = lines[0].slice(0, 80);
-        }
-
-        const mcqList = document.getElementById('mcq-list');
-        if (mcqList) mcqList.innerHTML = '';
-
-        let curQ = null;
-        let inPart2 = false;
-        const parsedMcqs = [];
-        const parsedPart2 = [];
-
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i];
-
-            if (/^part\s*2/i.test(line) || /бодлого/i.test(line) && /^part/i.test(line)) {
-                if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
-                curQ = null;
-                inPart2 = true;
-                continue;
-            }
-
-            if (inPart2) {
-                parsedPart2.push(line);
-                continue;
-            }
-
-            // A) ..., B) ..., C) ..., D) ... мөрийг таних
-            const optMatch = line.match(/^([A-EА-Д])[\)\.\:]\s*(.+)/);
-            if (optMatch && curQ) {
-                curQ.opts.push(optMatch[2].trim());
-                if (curQ.opts.length >= 4) {
-                    parsedMcqs.push(curQ);
-                    curQ = null;
-                }
-                continue;
-            }
-
-            // Гарчиг мөрүүдийг алгасах
-            if (/^part\s*1/i.test(line) || (i === 0 && line === titleEl?.value)) continue;
-
-            // Шинэ асуултын мөр
-            if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
-            curQ = { q: line.replace(/^\d+[\.\)]\s*/, ''), opts: [] };
-        }
-        if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
-
-        // I хэсгийн талбаруудыг автоматаар дүүргэх
-        parsedMcqs.forEach(item => {
-            addMcqField();
-            const cards = document.querySelectorAll('.mcq-item');
-            const card = cards[cards.length - 1];
-            if (!card) return;
-            card.querySelector('.mcq-q').value = item.q;
-            item.opts.slice(0, 5).forEach((optText, idx) => {
-                const inp = card.querySelector('.mcq-o' + idx);
-                if (inp) inp.value = optText;
-            });
-        });
-
-        // II хэсэг (Бодлого) олдсон бол тоог нь тааруулж үүсгэх
-        if (parsedPart2.length > 0) {
-            const p2CountEl = document.getElementById('new-part2-count');
-            const p2Blocks = parsedPart2.join('\n').split(/(?=Бодлого\s*\d+)/i).filter(b => b.trim());
-            if (p2CountEl && p2Blocks.length > 0) {
-                p2CountEl.value = Math.min(p2Blocks.length, 10);
-                renderPart2Fields();
-                const p2Cards = document.querySelectorAll('.p2-item');
-                p2Blocks.forEach((txt, idx) => {
-                    const qInp = p2Cards[idx]?.querySelector('.p2-q');
-                    if (qInp) qInp.value = txt.replace(/\s+/g, ' ').trim();
-                });
-            }
-        }
-
-        event.target.value = '';
-        showToast(`Word файлаас ${parsedMcqs.length} тест${parsedPart2.length ? ' + II хэсэг' : ''} амжилттай татлаа! Зөв хариултаа шалгаад хадгална уу.`);
-    } catch (err) {
-        console.error(err);
-        showToast('Word файл уншихад алдаа гарлаа: ' + err.message, false);
-    }
-}
 
 // ==================== "МИНИЙ ШАЛГАЛТУУД" ДЭЭР ДУНДАЖ ОНОО ХАРУУЛАХ ====================
 let examStatsMap = {}; // exam_id -> { count, avgPct }
@@ -5091,17 +4780,19 @@ _finalAnalysisObserver.observe(document.body, { childList: true, subtree: true }
 
 // ==================== ДАХИН ӨГӨХ ЭРХИЙГ (RETAKE) СУРАГЧИЙН ТАЛД ШУУД ТАЙЛАХ ====================
 (function() {
-    // Сурагч QR уншуулж ороод нэрээ сонгох үед "_allow_retake" байвал түгжээг тайлах
     async function unlockRetakeStudents() {
         try {
             const params = new URLSearchParams(window.location.search);
             const examId = params.get('exam') || params.get('id');
             if (!examId || typeof sb === 'undefined') return;
 
-            const { data: subs } = await sb.from('submissions').select('*').eq('exam_id', examId);
+            const { data: subs } = await sb
+                .from('submissions')
+                .select('*')
+                .eq('exam_id', examId)
+                .order('created_at', { ascending: true });
             if (!subs || !subs.length) return;
 
-            // Хамгийн сүүлийн оролдлого дээрээ "_allow_retake: true" байгаа сурагчдын нэр/кодыг цуглуулах
             const allowedNames = new Set();
             const map = new Map();
             subs.forEach(s => {
@@ -5116,7 +4807,6 @@ _finalAnalysisObserver.observe(document.body, { childList: true, subtree: true }
                 }
             });
 
-            // Дэлгэц дээрх (select / button) түгжигдсэн "(Өгсөн ✓)" сурагчдыг идэвхжүүлэх
             document.querySelectorAll('option, button').forEach(el => {
                 const txt = (el.textContent || '').toLowerCase();
                 allowedNames.forEach(name => {
@@ -5132,7 +4822,6 @@ _finalAnalysisObserver.observe(document.body, { childList: true, subtree: true }
         }
     }
 
-    // Анги сонгох эсвэл хуудас ачаалагдах болгонд автоматаар шалгах
     setTimeout(unlockRetakeStudents, 1200);
     document.addEventListener('change', () => setTimeout(unlockRetakeStudents, 600));
 })();
