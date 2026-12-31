@@ -592,49 +592,61 @@ html.dark-mode .bg-indigo-50 {
                             </div>
                         </div>
 
-                        <!-- 07.2 Зургаас унших (OMR - Автомат маркер танилттай) -->
+                        <!-- 07.2 Зургаас унших (OMR - Цэвэрхэн, ганц сонголттой) -->
                         <div id="entry-pane-omr" class="entry-pane hidden bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
                             <div>
                                 <h2 class="text-base font-black text-gray-900">Зургаас унших (OMR — Автомат)</h2>
-                                <p class="text-xs text-gray-500 mt-1">4 булангийн хар маркер бүрэн харагдах гэгээлэг зураг дарж оруулна. Систем автоматаар Хувилбар, Код, Хариултыг танина.</p>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-                                <div>
-                                    <label class="block font-bold text-gray-600 mb-1">Шалгалт</label>
-                                    <select id="omr-exam-select" onchange="syncOmrSelectors()" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
-                                </div>
-                                <div>
-                                    <label class="block font-bold text-gray-600 mb-1">Анги</label>
-                                    <select id="omr-class-select" onchange="syncOmrStudents()" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
-                                </div>
-                                <div>
-                                    <label class="block font-bold text-gray-600 mb-1">Сурагч</label>
-                                    <select id="omr-student-select" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
-                                </div>
-                                <div>
-                                    <label class="block font-bold text-gray-600 mb-1">Хувилбар</label>
-                                    <select id="omr-variant-select" class="w-full p-2.5 border rounded-xl font-bold bg-indigo-50 border-indigo-200">
-                                        <option value="A">A хувилбар</option>
-                                        <option value="B">B хувилбар</option>
-                                        <option value="C">C хувилбар</option>
-                                        <option value="D">D хувилбар</option>
-                                    </select>
-                                </div>
+                                <p class="text-xs text-gray-500 mt-1">Шалгалтаа сонгоод 4 булангийн хар маркер бүрэн харагдах хуудсыг уншуулна. Анги, нэр, хувилбар, хариулт автоматаар танигдана.</p>
                             </div>
 
-                            <div class="flex flex-wrap items-center gap-3">
-                                <button type="button" onclick="startLiveOmrCamera()" class="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow">
-                                    <i class="fa-solid fa-video mr-1"></i> Амьд камер нээж скан хийх
+                            <!-- Үндсэн ганц сонголт + том камерын товч -->
+                            <div class="flex flex-col sm:flex-row items-stretch sm:items-end gap-3 p-4 bg-indigo-50/50 border border-indigo-100 rounded-2xl">
+                                <div class="flex-1 text-xs">
+                                    <label class="block font-bold text-indigo-900 mb-1">1. Аль шалгалтыг уншуулах вэ?</label>
+                                    <select id="omr-exam-select" onchange="syncOmrSelectors()" class="w-full p-2.5 border border-indigo-200 rounded-xl font-bold bg-white"></select>
+                                </div>
+                                <button type="button" onclick="startLiveOmrCamera()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow whitespace-nowrap">
+                                    <i class="fa-solid fa-camera mr-1.5"></i> Амьд камер нээж скан хийх
                                 </button>
-                                <label class="cursor-pointer px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold border border-slate-300">
+                                <label class="cursor-pointer px-4 py-2.5 bg-white hover:bg-gray-50 text-gray-700 rounded-xl text-xs font-bold border border-gray-300 text-center whitespace-nowrap">
                                     <i class="fa-solid fa-image mr-1"></i> Зураг сонгох
                                     <input type="file" id="omr-file-input" accept="image/*" onchange="handleOmrImage(event)" class="hidden">
                                 </label>
-                                <button type="button" onclick="runOmrAutoScan()" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold shadow">
-                                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Дахин автоматаар унших
-                                </button>
-                                <span id="omr-status" class="text-xs font-semibold text-gray-500">Камер нээгээгүй байна.</span>
                             </div>
+
+                            <!-- Танигдсан төлөв -->
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span id="omr-status" class="text-xs font-semibold text-gray-500">Камер нээгээгүй байна.</span>
+                                <button type="button" onclick="runOmrAutoScan()" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[11px] font-bold">
+                                    <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Дахин унших
+                                </button>
+                            </div>
+
+                            <!-- Буруу танисан үед гараар засах (анхдагчаар хаалттай байна) -->
+                            <details class="border border-gray-200 rounded-xl bg-gray-50/70 px-4 py-2.5 text-xs">
+                                <summary class="cursor-pointer font-bold text-gray-600 hover:text-indigo-700 select-none">
+                                    <i class="fa-solid fa-pen-to-square mr-1"></i> Буруу танисан бол эндээс гараар засах (Анги, Сурагч, Хувилбар)
+                                </summary>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3 pt-3 border-t border-gray-200">
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">Анги</label>
+                                        <select id="omr-class-select" onchange="syncOmrStudents()" class="w-full p-2 border rounded-xl font-bold bg-white"></select>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">Сурагч</label>
+                                        <select id="omr-student-select" class="w-full p-2 border rounded-xl font-bold bg-white"></select>
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-gray-600 mb-1">Хувилбар</label>
+                                        <select id="omr-variant-select" class="w-full p-2 border rounded-xl font-bold bg-white">
+                                            <option value="A">A хувилбар</option>
+                                            <option value="B">B хувилбар</option>
+                                            <option value="C">C хувилбар</option>
+                                            <option value="D">D хувилбар</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </details>
 
                             <!-- Амьд камерын цонх -->
                             <div id="omr-live-box" class="hidden relative rounded-2xl overflow-hidden bg-black border-2 border-indigo-500">
@@ -670,8 +682,6 @@ html.dark-mode .bg-indigo-50 {
                                 </div>
                             </div>
                         </div>
-
-                        
 
                         <!-- 07.3 Оруулсан сурагчид -->
                         <div id="entry-pane-list" class="entry-pane hidden bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
