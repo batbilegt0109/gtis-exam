@@ -4917,7 +4917,7 @@ saveClassToCloud = async function() {
 
     // Түр зуур normalizeClassName-ийг хөрвүүлэхгүйгээр томруулах болгоод хадгална
     const origNorm = normalizeClassName;
-    window.normalizeClassName = (v) => (v || '').trim().toUpperCase();
+   window.normalizeClassName = (v) => (v || '').trim().toLowerCase();
     try {
         await _origSaveClassForRaw();
     } finally {
