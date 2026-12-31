@@ -3924,6 +3924,72 @@ startStudentExam = async function() {
     _origStartStu();
 };
 
+// ==================== ХАМГИЙН ӨНДӨР ДҮНГ АВЧ ХАРУУЛАХ LIVE САМБАР ====================
+loadVocabLive = async function() {
+    syncVocabSelector();
+    const examId = document.getElementById('vocab-exam-select')?.value;
+    const tbody = document.getElementById('vocab-live-tbody');
+    const stats = document.getElementById('vocab-live-stats');
+    if (!examId || !tbody) {
+        if (tbody) tbody.innerHTML = '';
+        if (stats) stats.textContent = '0 сурагч өгсөн';
+        return;
+    }
+
+    const { data } = await sb
+        .from('submissions')
+        .select('*')
+        .eq('exam_id', examId)
+        .order('score', { ascending: false });
+
+    const allRows = data || [];
+    // Нэг сурагчийн олон оролдлогоос ХАМГИЙН ӨНДӨР оноотойг нь шүүж авна
+    const bestMap = new Map();
+    const countMap = new Map();
+
+    allRows.forEach(s => {
+        const key = `${normalizeClassName(s.student_class)}::${(s.student_name || '').trim().toLowerCase()}`;
+        countMap.set(key, (countMap.get(key) || 0) + 1);
+        const prev = bestMap.get(key);
+        if (!prev || (s.score || 0) > (prev.score || 0)) {
+            bestMap.set(key, s);
+        }
+    });
+
+    const rows = Array.from(bestMap.values()).sort((a, b) => (b.score || 0) - (a.score || 0));
+    if (stats) stats.textContent = `${rows.length} сурагч өгсөн (нийт ${allRows.length} оролдлого)`;
+
+    tbody.innerHTML = rows.map((s, i) => {
+        const key = `${normalizeClassName(s.student_class)}::${(s.student_name || '').trim().toLowerCase()}`;
+        const attempts = countMap.get(key) || 1;
+        const pct = Math.round((s.score / (s.max_score || 1)) * 100);
+
+        const rawTime = s.created_at || s.submitted_at || s.inserted_at;
+        const dt = rawTime
+            ? new Date(rawTime).toLocaleString('mn-MN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+            : '-';
+
+        const leaves = s.answers?._tab_switches || 0;
+        const leaveBadge = leaves > 0
+            ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">⚠ ${leaves}</span>`
+            : '';
+        const attemptBadge = attempts > 1
+            ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${attempts} удаа</span>`
+            : '';
+
+        return `
+            <tr>
+                <td class="p-2 text-gray-400 font-bold">${i + 1}</td>
+                <td class="p-2 font-semibold">${s.student_class}</td>
+                <td class="p-2">${s.student_name}${attemptBadge}${leaveBadge}</td>
+                <td class="p-2 text-center font-bold">${s.score}/${s.max_score}</td>
+                <td class="p-2 text-center font-bold ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}">${pct}%</td>
+                <td class="p-2 text-right text-gray-500 whitespace-nowrap">${dt}</td>
+            </tr>
+        `;
+    }).join('');
+};
+
 </script>
     <!-- END SECTION 12 -->
     
