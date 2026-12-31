@@ -3927,7 +3927,7 @@ function onStudentClassChange() {
     nameSel.innerHTML = `<option value="">-- Нэрээ сонгоно уу --</option>` + stus.map(s => {
         const key = `${normalizeClassName(cls.name)}::${s.full_name.trim().toLowerCase()}`;
         const done = stuSubmittedKeys.has(key);
-        return `<option value="${s.full_name}" ${done ? 'disabled' : ''}>${String(s.roll_number || '').padStart(2, '0')} ${s.full_name}${done ? ' (Өгсөн ✓)' : ''}</option>`;
+        return `<option value="${s.full_name}">${String(s.roll_number || '').padStart(2, '0')} ${s.full_name}${done ? ' (Өмнө өгсөн)' : ''}</option>`;${done ? ' (Өгсөн ✓)' : ''}</option>`;
     }).join('');
     nameWrap.classList.remove('hidden');
 }
@@ -4115,6 +4115,161 @@ document.addEventListener('DOMContentLoaded', () => {
     const saved = localStorage.getItem('gtis_dark_mode') === '1';
     applyDarkMode(saved);
 });
+
+// ==================== ЗӨВХӨН БАГШ ЧАГТЛАХАД ДАХИН ӨГЧ БОЛДОГ БОЛГОХ ====================
+
+// 1. Live самбар: "Дахин өгөх" чекбокс + хамгийн өндөр дүн шүүх
+loadVocabLive = async function() {
+    syncVocabSelector();
+    const examId = document.getElementById('vocab-exam-select')?.value;
+    const tbody = document.getElementById('vocab-live-tbody');
+    const stats = document.getElementById('vocab-live-stats');
+    if (!examId || !tbody) {
+        if (tbody) tbody.innerHTML = '';
+        if (stats) stats.textContent = '0 сурагч өгсөн';
+        return;
+    }
+
+    const { data } = await sb
+        .from('submissions')
+        .select('*')
+        .eq('exam_id', examId)
+        .order('score', { ascending: false });
+
+    const allRows = data || [];
+    const bestMap = new Map();
+    const countMap = new Map();
+    const latestMap = new Map();
+
+    allRows.forEach(s => {
+        const key = `${normalizeClassName(s.student_class)}::${(s.student_name || '').trim().toLowerCase()}`;
+        countMap.set(key, (countMap.get(key) || 0) + 1);
+
+        const prevBest = bestMap.get(key);
+        if (!prevBest || (s.score || 0) > (prevBest.score || 0)) {
+            bestMap.set(key, s);
+        }
+
+        const prevLatest = latestMap.get(key);
+        const sTime = new Date(s.created_at || s.submitted_at || s.inserted_at || 0).getTime();
+        const pTime = prevLatest ? new Date(prevLatest.created_at || prevLatest.submitted_at || prevLatest.inserted_at || 0).getTime() : -1;
+        if (!prevLatest || sTime >= pTime) {
+            latestMap.set(key, s);
+        }
+    });
+
+    const rows = Array.from(bestMap.values()).sort((a, b) => (b.score || 0) - (a.score || 0));
+    if (stats) stats.textContent = `${rows.length} сурагч өгсөн (нийт ${allRows.length} оролдлого)`;
+
+    tbody.innerHTML = rows.map((s, i) => {
+        const key = `${normalizeClassName(s.student_class)}::${(s.student_name || '').trim().toLowerCase()}`;
+        const attempts = countMap.get(key) || 1;
+        const latest = latestMap.get(key) || s;
+        const allowRetake = !!(latest.answers && latest.answers._allow_retake);
+
+        const pct = Math.round((s.score / (s.max_score || 1)) * 100);
+        const rawTime = s.created_at || s.submitted_at || s.inserted_at;
+        const dt = rawTime
+            ? new Date(rawTime).toLocaleString('mn-MN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+            : '-';
+
+        const leaves = s.answers?._tab_switches || 0;
+        const leaveBadge = leaves > 0
+            ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">⚠ ${leaves}</span>`
+            : '';
+        const attemptBadge = attempts > 1
+            ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${attempts} удаа</span>`
+            : '';
+
+        return `
+            <tr>
+                <td class="p-2 text-gray-400 font-bold">${i + 1}</td>
+                <td class="p-2 font-semibold">${s.student_class}</td>
+                <td class="p-2">${s.student_name}${attemptBadge}${leaveBadge}</td>
+                <td class="p-2 text-center font-bold">${s.score}/${s.max_score}</td>
+                <td class="p-2 text-center font-bold ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}">${pct}%</td>
+                <td class="p-2 text-right text-gray-500 whitespace-nowrap">
+                    <label class="inline-flex items-center gap-1 mr-2 cursor-pointer text-[10px] font-bold ${allowRetake ? 'text-emerald-700' : 'text-gray-500'}" title="Чагталбал энэ сурагч дахин 1 удаа өгч болно">
+                        <input type="checkbox" ${allowRetake ? 'checked' : ''} onchange="toggleRetakePermission('${latest.id}', this.checked, '${(s.student_name || '').replace(/'/g, '')}')" class="w-3.5 h-3.5 accent-emerald-600">
+                        Дахин
+                    </label>
+                    ${dt}
+                </td>
+            </tr>
+        `;
+    }).join('');
+};
+
+async function toggleRetakePermission(subId, isAllowed, stuName) {
+    const { data: row, error: fetchErr } = await sb
+        .from('submissions')
+        .select('answers')
+        .eq('id', subId)
+        .single();
+    if (fetchErr) return showToast('Алдаа: ' + fetchErr.message, false);
+
+    const updatedAnswers = Object.assign({}, row?.answers || {}, { _allow_retake: !!isAllowed });
+    const { error } = await sb
+        .from('submissions')
+        .update({ answers: updatedAnswers })
+        .eq('id', subId);
+
+    if (error) return showToast('Хадгалах алдаа: ' + error.message, false);
+    showToast(isAllowed
+        ? `${stuName}-д дахин өгөх эрх нээгдлээ!`
+        : `${stuName}-ийн дахин өгөх эрх хаагдлаа.`
+    );
+    loadVocabLive();
+}
+
+// 2. Сурагчийн QR хуудас: Зөвхөн _allow_retake === true бол нэр нь нээлттэй байна
+populateStudentClassesAndLocks = async function(exam) {
+    const sel = document.getElementById('stu-class-select');
+    if (!sel || !exam) return;
+
+    stuSubmittedKeys = new Set();
+    try {
+        const { data: subs } = await sb
+            .from('submissions')
+            .select('student_class, student_name, answers, created_at')
+            .eq('exam_id', exam.id);
+
+        const latestMap = new Map();
+        (subs || []).forEach(s => {
+            const k = `${normalizeClassName(s.student_class)}::${(s.student_name || '').trim().toLowerCase()}`;
+            const prev = latestMap.get(k);
+            const sTime = new Date(s.created_at || 0).getTime();
+            const pTime = prev ? new Date(prev.created_at || 0).getTime() : -1;
+            if (!prev || sTime >= pTime) latestMap.set(k, s);
+        });
+
+        latestMap.forEach((s, k) => {
+            // Багш "Дахин" чекийг чагтлаагүй бол түгжинэ
+            if (!(s.answers && s.answers._allow_retake)) {
+                stuSubmittedKeys.add(k);
+            }
+        });
+    } catch (e) {}
+
+    stuClassesData = [];
+    try {
+        const { data: cls } = await sb
+            .from('classes')
+            .select('id, name, students(id, full_name, roll_number)')
+            .eq('teacher_id', exam.teacher_id);
+        stuClassesData = cls || [];
+    } catch (e) {}
+
+    const meta = (exam.questions || [])[0]?._vq;
+    let filtered = stuClassesData;
+    if (meta && Array.isArray(meta.classes) && !meta.classes.includes('ALL')) {
+        filtered = stuClassesData.filter(c => meta.classes.some(mc => normalizeClassName(mc) === normalizeClassName(c.name)));
+    }
+
+    sel.innerHTML = `<option value="">-- Ангиа сонгоно уу --</option>`
+        + filtered.map(c => `<option value="${c.id}">${c.name}</option>`).join('')
+        + `<option value="GUEST">Зочин / Бусад (сонирхоод өгөх)</option>`;
+};
 
 </script>
     <!-- END SECTION 12 -->
