@@ -3401,6 +3401,332 @@ function getVocabQuizConfig() {
 // Хуудас ачааллахад 4 баганатай хүснэгтийг бэлтгэнэ
 document.addEventListener('DOMContentLoaded', () => initVqGrid(12));
 
+// ==================== COMPLETE PATCH: LIVE CAMERA + VOCAB QUIZ + STUDENT TIMER/ANTI-CHEAT ====================
+
+// 1. Оролцох ангиудыг Supabase-ийн myClasses-аас автоматаар дүүргэх
+populateVqClasses = function() {
+    const box = document.getElementById('vq-classes-box');
+    if (!box) return;
+    box.innerHTML = `
+        <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 border border-indigo-200 cursor-pointer">
+            <input type="checkbox" id="vq-class-all" value="ALL" checked onchange="toggleAllVqClasses(this)"> Бүх анги
+        </label>
+    `;
+    const list = (typeof myClasses !== 'undefined' && Array.isArray(myClasses) && myClasses.length)
+        ? myClasses.map(c => c.name || c)
+        : ['6А','6Б','6В','7А','7Б','7В','8А','8Б','9А','10А','10Б','10В','10Г','10Д'];
+    list.forEach(cls => {
+        const lbl = document.createElement('label');
+        lbl.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gray-50 border border-gray-200 cursor-pointer';
+        lbl.innerHTML = `<input type="checkbox" class="vq-class-cb" value="${cls}" onchange="if(this.checked) document.getElementById('vq-class-all').checked=false;"> ${cls}`;
+        box.appendChild(lbl);
+    });
+};
+
+// 2. "Сорил нийтлэх & QR гаргах" товчны createVocabQuiz() функц
+async function createVocabQuiz() {
+    const cfg = getVocabQuizConfig();
+    if (!cfg.title) return showToast('Сорилын нэр оруулна уу', false);
+    if (cfg.words.length < 2) return showToast('Дор хаяж 2 үг оруулна уу', false);
+
+    const questions = cfg.words.map((w, i) => {
+        const dir = cfg.direction === 'mixed'
+            ? (i % 2 === 0 ? 'en-mn' : 'mn-en')
+            : cfg.direction;
+        const promptText = dir === 'en-mn' ? w.en : w.mn;
+        const correctMain = dir === 'en-mn' ? w.mn : w.en;
+        const validAnswers = dir === 'en-mn' ? (w.alts && w.alts.length ? w.alts : [w.mn]) : [w.en];
+
+        // 4 сонголттой тестэд зориулсан санамсаргүй буруу хариултууд
+        const pool = cfg.words.filter((_, idx) => idx !== i).map(x => dir === 'en-mn' ? x.mn : x.en);
+        for (let k = pool.length - 1; k > 0; k--) {
+            const j = Math.floor(Math.random() * (k + 1));
+            [pool[k], pool[j]] = [pool[j], pool[k]];
+        }
+        const options = [correctMain, ...pool.slice(0, 3)];
+        for (let k = options.length - 1; k > 0; k--) {
+            const j = Math.floor(Math.random() * (k + 1));
+            [options[k], options[j]] = [options[j], options[k]];
+        }
+
+        return {
+            id: i + 1,
+            part: 1,
+            q: promptText,
+            options,
+            answer: options.indexOf(correctMain),
+            valid_answers: validAnswers,
+            dir,
+            max_score: 1,
+            _vq: {
+                direction: cfg.direction,
+                mode: cfg.mode,
+                timeLimitMin: cfg.timeLimitMin,
+                typoMode: cfg.typoMode,
+                onLeave: cfg.onLeave,
+                classes: cfg.classes
+            }
+        };
+    });
+
+    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+    const { data, error } = await sb.from('exams').insert({
+        teacher_id: currentUser.id,
+        title: cfg.title,
+        exam_type: 'vocab',
+        questions,
+        access_code: code
+    }).select().single();
+
+    if (error) return showToast('Хадгалах алдаа: ' + error.message, false);
+    showToast(`"${cfg.title}" сорил (${cfg.words.length} үг) үүслээ!`);
+    await loadMyExams();
+    if (typeof syncVocabSelector === 'function') syncVocabSelector(data?.id);
+    if (typeof loadVocabLive === 'function') await loadVocabLive();
+    openQrModal(code, cfg.title);
+}
+
+// 3. Сурагчийн QR хуудас (Таймер + Сорилоос гарсан тоо + Бичиж хариулах уян хатан шалгалт)
+let stuVqTimer = null;
+let stuVqLeaveCount = 0;
+let stuVqFinished = false;
+let stuVqMeta = null;
+
+function handleStuVisibilityChange() {
+    if (stuVqFinished || !stuVqMeta) return;
+    if (document.hidden) {
+        stuVqLeaveCount++;
+        const badge = document.getElementById('stu-leave-badge');
+        if (badge) {
+            badge.textContent = `Гарсан тоо: ${stuVqLeaveCount}`;
+            badge.classList.remove('hidden');
+        }
+        if (stuVqMeta.onLeave === 'finish') {
+            showToast('Сорилоос гарсан тул автоматаар дууслаа!', false);
+            submitStudentExam(true);
+        }
+    }
+}
+
+startStudentExam = function() {
+    const cls = normalizeClassName(document.getElementById('stu-class').value.trim());
+    const name = document.getElementById('stu-name').value.trim();
+    if (!cls || !name) return showToast('Анги, нэрээ бөглөнө үү', false);
+
+    const qs = (activeStudentExam.questions || []).filter(q => (q.part || 1) === 1);
+    stuVqMeta = qs[0]?._vq || null;
+
+    // Ангийн хязгаарлалт шалгах
+    if (stuVqMeta && Array.isArray(stuVqMeta.classes) && !stuVqMeta.classes.includes('ALL')) {
+        const ok = stuVqMeta.classes.some(c => normalizeClassName(c) === cls);
+        if (!ok) {
+            return showToast(`Энэ сорил зөвхөн ${stuVqMeta.classes.join(', ')} ангид зориулагдсан байна.`, false);
+        }
+    }
+
+    document.getElementById('stu-step-info').classList.add('hidden');
+    document.getElementById('stu-step-quiz').classList.remove('hidden');
+
+    stuVqLeaveCount = 0;
+    stuVqFinished = false;
+    document.removeEventListener('visibilitychange', handleStuVisibilityChange);
+    document.addEventListener('visibilitychange', handleStuVisibilityChange);
+
+    // Таймер ба анти-хуулах төлөв харуулах
+    let statusBar = document.getElementById('stu-vq-statusbar');
+    if (!statusBar) {
+        statusBar = document.createElement('div');
+        statusBar.id = 'stu-vq-statusbar';
+        statusBar.className = 'flex items-center justify-between gap-2 p-2.5 bg-indigo-50 border border-indigo-200 rounded-xl text-xs font-bold text-indigo-900';
+        const quizEl = document.getElementById('stu-step-quiz');
+        quizEl.insertBefore(statusBar, quizEl.firstChild);
+    }
+    statusBar.innerHTML = `
+        <span id="stu-timer-text">${stuVqMeta?.timeLimitMin > 0 ? 'Үлдсэн цаг: ' + stuVqMeta.timeLimitMin + ':00' : 'Хугацаа: хязгааргүй'}</span>
+        <span id="stu-leave-badge" class="hidden px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full">Гарсан тоо: 0</span>
+    `;
+
+    if (stuVqTimer) { clearInterval(stuVqTimer); stuVqTimer = null; }
+    if (stuVqMeta?.timeLimitMin > 0) {
+        let secs = stuVqMeta.timeLimitMin * 60;
+        stuVqTimer = setInterval(() => {
+            secs--;
+            const m = Math.floor(Math.max(0, secs) / 60);
+            const s = Math.max(0, secs) % 60;
+            const tEl = document.getElementById('stu-timer-text');
+            if (tEl) tEl.textContent = `Үлдсэн цаг: ${m}:${String(s).padStart(2, '0')}`;
+            if (secs <= 0) {
+                clearInterval(stuVqTimer);
+                stuVqTimer = null;
+                showToast('Хугацаа дууслаа! Хариулт автоматаар илгээгдлээ.');
+                submitStudentExam(true);
+            }
+        }, 1000);
+    }
+
+    const isTypeMode = stuVqMeta?.mode === 'type';
+    document.getElementById('stu-questions-container').innerHTML = qs.map((q, i) => {
+        if (isTypeMode) {
+            return `
+                <div class="p-4 bg-gray-50 border rounded-xl">
+                    <div class="font-bold text-sm text-gray-900 mb-2">${i + 1}. ${q.q}</div>
+                    <input type="text" id="stu_type_${q.id}" placeholder="Орчуулгаа бичнэ үү..."
+                        class="w-full p-2.5 bg-white border border-gray-300 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+            `;
+        }
+        return `
+            <div class="p-4 bg-gray-50 border rounded-xl">
+                <div class="font-bold text-sm text-gray-900 mb-3">${i + 1}. ${q.q}</div>
+                <div class="space-y-2">
+                    ${(q.options || []).map((opt, oi) => `
+                        <label class="flex items-center gap-2.5 p-2.5 bg-white border rounded-lg text-sm cursor-pointer">
+                            <input type="radio" name="q_${q.id}" value="${oi}" class="w-4 h-4 text-indigo-600">
+                            <span><strong>${String.fromCharCode(65 + oi)}.</strong> ${opt}</span>
+                        </label>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }).join('');
+};
+
+submitStudentExam = async function(auto = false) {
+    if (stuVqFinished) return;
+    stuVqFinished = true;
+    if (stuVqTimer) { clearInterval(stuVqTimer); stuVqTimer = null; }
+    document.removeEventListener('visibilitychange', handleStuVisibilityChange);
+
+    const cls = normalizeClassName(document.getElementById('stu-class').value.trim());
+    const name = document.getElementById('stu-name').value.trim();
+    const qs = (activeStudentExam.questions || []).filter(q => (q.part || 1) === 1);
+    const max = qs.length || 1;
+    const isTypeMode = stuVqMeta?.mode === 'type';
+    const typoMode = stuVqMeta?.typoMode || 'flex2';
+    const answers = { _tab_switches: stuVqLeaveCount, _auto_submitted: !!auto };
+    let score = 0;
+
+    qs.forEach(q => {
+        if (isTypeMode) {
+            const val = (document.getElementById(`stu_type_${q.id}`)?.value || '').trim();
+            answers[q.id] = val;
+            const validList = q.valid_answers || [q.options?.[q.answer] || ''];
+            if (isVocabAnswerCorrect(val, validList, typoMode)) score++;
+        } else {
+            const picked = document.querySelector(`input[name="q_${q.id}"]:checked`);
+            const val = picked ? parseInt(picked.value) : -1;
+            answers[q.id] = val;
+            if (val === q.answer) score++;
+        }
+    });
+
+    await sb.from('submissions').insert({
+        exam_id: activeStudentExam.id,
+        student_name: name,
+        student_class: cls,
+        answers,
+        score,
+        max_score: max,
+        source: 'qr'
+    });
+
+    document.getElementById('stu-step-quiz').classList.add('hidden');
+    document.getElementById('stu-step-result').classList.remove('hidden');
+    document.getElementById('stu-final-score').textContent = `${score} / ${max}`;
+    const leaveInfo = stuVqLeaveCount > 0 ? ` · Сорилоос гарсан: ${stuVqLeaveCount}` : '';
+    document.getElementById('stu-final-percent').textContent = `${Math.round((score / max) * 100)}%${leaveInfo}`;
+};
+
+// 4. Live самбар дээр "гарсан тоо" тэмдэглэж харуулах
+const _origLoadVocabLive = typeof loadVocabLive === 'function' ? loadVocabLive : null;
+loadVocabLive = async function() {
+    if (_origLoadVocabLive) await _origLoadVocabLive();
+    const examId = document.getElementById('vocab-exam-select')?.value;
+    const tbody = document.getElementById('vocab-live-tbody');
+    if (!examId || !tbody) return;
+    const { data } = await sb.from('submissions').select('*').eq('exam_id', examId).order('score', { ascending: false });
+    tbody.innerHTML = (data || []).map((s, i) => {
+        const pct = Math.round((s.score / (s.max_score || 1)) * 100);
+        const t = s.created_at ? new Date(s.created_at).toLocaleTimeString('mn-MN', { hour: '2-digit', minute: '2-digit' }) : '-';
+        const leaves = s.answers?._tab_switches || 0;
+        const leaveBadge = leaves > 0 ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">⚠ ${leaves}</span>` : '';
+        return `
+            <tr>
+                <td class="p-2 text-gray-400 font-bold">${i + 1}</td>
+                <td class="p-2 font-semibold">${s.student_class}</td>
+                <td class="p-2">${s.student_name}${leaveBadge}</td>
+                <td class="p-2 text-center font-bold">${s.score}/${s.max_score}</td>
+                <td class="p-2 text-center font-bold ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}">${pct}%</td>
+                <td class="p-2 text-right text-gray-500">${t}</td>
+            </tr>
+        `;
+    }).join('');
+};
+
+// 5. Амьд камер (Live Camera OMR Scanner) — дутуу байсан функцүүд
+let omrVideoStream = null;
+async function startLiveOmrCamera() {
+    const box = document.getElementById('omr-live-box');
+    const video = document.getElementById('omr-video');
+    const status = document.getElementById('omr-status');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return showToast('Энэ хөтөч эсвэл HTTP холболт дээр амьд камер ажиллахгүй (HTTPS дээр ажиллана).', false);
+    }
+    try {
+        stopLiveOmrCamera();
+        omrVideoStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 960 } },
+            audio: false
+        });
+        video.srcObject = omrVideoStream;
+        box.classList.remove('hidden');
+        if (status) {
+            status.className = 'text-xs font-semibold text-indigo-600';
+            status.textContent = 'Камер нээлттэй байна — 4 хар маркерийг багтаагаад "Одоо скан хийх" дарна уу.';
+        }
+    } catch (err) {
+        showToast('Камер нээх эрх олгогдоогүй эсвэл алдаа гарлаа: ' + err.message, false);
+    }
+}
+
+function stopLiveOmrCamera() {
+    if (omrVideoStream) {
+        omrVideoStream.getTracks().forEach(t => t.stop());
+        omrVideoStream = null;
+    }
+    const box = document.getElementById('omr-live-box');
+    if (box) box.classList.add('hidden');
+}
+
+function captureLiveOmrFrame() {
+    const video = document.getElementById('omr-video');
+    const canvas = document.getElementById('omr-canvas');
+    if (!video || !canvas || !omrVideoStream) return;
+    syncOmrSelectors();
+    const vw = video.videoWidth || 1280;
+    const vh = video.videoHeight || 960;
+    const scale = Math.min(1, 800 / vw);
+    canvas.width = Math.round(vw * scale);
+    canvas.height = Math.round(vh * scale);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const img = new Image();
+    img.onload = () => {
+        omrSourceImage = img;
+        stopLiveOmrCamera();
+        renderOmrDetectedFields();
+        runOmrAutoScan();
+    };
+    img.src = canvas.toDataURL('image/jpeg', 0.85);
+}
+
+// Нэр томъёоны сорил руу ороход ангиудаа шинэчилж дуудах
+const _patchPrevSwitch = switchMainTab;
+switchMainTab = function(tab) {
+    _patchPrevSwitch(tab);
+    if (tab === 'vocab' && typeof populateVqClasses === 'function') populateVqClasses();
+};
+
 </script>
     <!-- END SECTION 12 -->
     
