@@ -606,7 +606,7 @@ html.dark-mode .bg-indigo-50 {
                                     <select id="omr-exam-select" onchange="syncOmrSelectors()" class="w-full p-2.5 border border-indigo-200 rounded-xl font-bold bg-white"></select>
                                 </div>
                                 <button type="button" onclick="startLiveOmrCamera()" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow whitespace-nowrap">
-                                    <i class="fa-solid fa-camera mr-1.5"></i> Амьд камер нээж скан хийх
+                                    <i class="fa-solid fa-camera mr-1.5"></i> Камер нээж скан хийх
                                 </button>
                                 <label class="cursor-pointer px-4 py-2.5 bg-white hover:bg-gray-50 text-gray-700 rounded-xl text-xs font-bold border border-gray-300 text-center whitespace-nowrap">
                                     <i class="fa-solid fa-image mr-1"></i> Зураг сонгох
@@ -3921,7 +3921,7 @@ async function startLiveOmrCamera() {
     const video = document.getElementById('omr-video');
     const status = document.getElementById('omr-status');
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        return showToast('Энэ хөтөч эсвэл HTTP холболт дээр амьд камер ажиллахгүй (HTTPS дээр ажиллана).', false);
+        return showToast('Энэ хөтөч эсвэл HTTP холболт дээр камер ажиллахгүй (HTTPS дээр ажиллана).', false);
     }
     try {
         stopLiveOmrCamera();
