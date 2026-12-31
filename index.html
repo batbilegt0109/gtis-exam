@@ -5243,6 +5243,54 @@ loadClassesFromCloud = async function() {
     });
 })();
 
+// ==================== ДАХИН ӨГӨХ ЭРХИЙГ (RETAKE) СУРАГЧИЙН ТАЛД ШУУД ТАЙЛАХ ====================
+(function() {
+    // Сурагч QR уншуулж ороод нэрээ сонгох үед "_allow_retake" байвал түгжээг тайлах
+    async function unlockRetakeStudents() {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const examId = params.get('exam') || params.get('id');
+            if (!examId || typeof sb === 'undefined') return;
+
+            const { data: subs } = await sb.from('submissions').select('*').eq('exam_id', examId);
+            if (!subs || !subs.length) return;
+
+            // Хамгийн сүүлийн оролдлого дээрээ "_allow_retake: true" байгаа сурагчдын нэр/кодыг цуглуулах
+            const allowedNames = new Set();
+            const map = new Map();
+            subs.forEach(s => {
+                const key = (s.student_name || '').trim().toLowerCase();
+                if (!map.has(key)) map.set(key, []);
+                map.get(key).push(s);
+            });
+            map.forEach((list, key) => {
+                const latest = list[list.length - 1];
+                if (latest && latest.answers && latest.answers._allow_retake) {
+                    allowedNames.add(key);
+                }
+            });
+
+            // Дэлгэц дээрх (select / button) түгжигдсэн "(Өгсөн ✓)" сурагчдыг идэвхжүүлэх
+            document.querySelectorAll('option, button').forEach(el => {
+                const txt = (el.textContent || '').toLowerCase();
+                allowedNames.forEach(name => {
+                    if (name && txt.includes(name) && txt.includes('өгсөн')) {
+                        el.disabled = false;
+                        el.removeAttribute('disabled');
+                        el.textContent = el.textContent.replace(/\(өгсөн.*?\)/i, '(Дахин өгөх боломжтой)');
+                    }
+                });
+            });
+        } catch (e) {
+            console.error('Retake unlock error:', e);
+        }
+    }
+
+    // Анги сонгох эсвэл хуудас ачаалагдах болгонд автоматаар шалгах
+    setTimeout(unlockRetakeStudents, 1200);
+    document.addEventListener('change', () => setTimeout(unlockRetakeStudents, 600));
+})();
+
 </script>
     <!-- END SECTION 12 -->
     
