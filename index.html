@@ -870,8 +870,8 @@ html.dark-mode .bg-indigo-50 {
         <div>
             <label class="block text-[10px] font-bold text-gray-500 mb-1">Хариулах арга</label>
             <select id="vq-mode" class="w-full px-2 py-2 border border-gray-300 rounded-xl text-[11px] font-semibold bg-white">
+                <option value="mcq" selected>4 хувилбараас сонгох</option>
                 <option value="type">Бичиж хариулах</option>
-                <option value="mcq">4 хувилбараас сонгох</option>
             </select>
         </div>
         <div>
@@ -3305,12 +3305,13 @@ function addVqRows(count = 10) {
     for (let i = 0; i < count; i++) {
         vqRowCount++;
         const tr = document.createElement('tr');
+       const isFirst = vqRowCount === 1;
         tr.innerHTML = `
             <td class="px-1.5 py-1 text-center text-gray-400 font-bold text-[10px]">${vqRowCount}</td>
-            <td class="p-0"><input data-col="0" oninput="updateVqWordStats()" onpaste="handleVqPaste(event, this)" class="w-full px-2 py-1.5 text-xs focus:bg-indigo-50 focus:outline-none" placeholder="Англи үг"></td>
-            <td class="p-0"><input data-col="1" oninput="updateVqWordStats()" onpaste="handleVqPaste(event, this)" class="w-full px-2 py-1.5 text-xs focus:bg-indigo-50 focus:outline-none" placeholder="Монгол орчуулга"></td>
-            <td class="p-0"><input data-col="2" onpaste="handleVqPaste(event, this)" class="w-full px-2 py-1.5 text-xs focus:bg-indigo-50 focus:outline-none" placeholder="(заавал биш)"></td>
-            <td class="p-0"><input data-col="3" onpaste="handleVqPaste(event, this)" class="w-full px-2 py-1.5 text-xs focus:bg-indigo-50 focus:outline-none" placeholder="(заавал биш)"></td>
+            <td class="p-0"><input data-col="0" oninput="updateVqWordStats()" onpaste="handleVqPaste(event, this)" class="w-full px-2 py-1.5 text-xs focus:bg-indigo-50 focus:outline-none"${isFirst ? ' placeholder="Англи үг"' : ''}></td>
+            <td class="p-0"><input data-col="1" oninput="updateVqWordStats()" onpaste="handleVqPaste(event, this)" class="w-full px-2 py-1.5 text-xs focus:bg-indigo-50 focus:outline-none"${isFirst ? ' placeholder="Орчуулга"' : ''}></td>
+            <td class="p-0"><input data-col="2" onpaste="handleVqPaste(event, this)" class="w-full px-2 py-1.5 text-xs focus:bg-indigo-50 focus:outline-none"></td>
+            <td class="p-0"><input data-col="3" onpaste="handleVqPaste(event, this)" class="w-full px-2 py-1.5 text-xs focus:bg-indigo-50 focus:outline-none"></td>
         `;
         tbody.appendChild(tr);
     }
