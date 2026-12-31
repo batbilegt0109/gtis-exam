@@ -748,21 +748,110 @@
             <section id="tab-vocab" class="main-tab hidden no-print space-y-5">
                 <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
                     <!-- Зүүн тал: Шинэ нэр томъёоны сорил үүсгэх -->
-                    <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-3">
-                        <h2 class="text-base font-black text-gray-900">Шинэ нэр томъёоны сорил</h2>
-                        <p class="text-[11px] text-gray-500">Мөр бүрт <strong>Нэр томъёо - Тодорхойлолт</strong> гэж бичнэ. Систем өөрөө 4 сонголттой тест болгон QR гаргана.</p>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-600 mb-1">Сорилын нэр</label>
-                            <input type="text" id="vocab-title" placeholder="Жнь: Дулааны физик — 10-р анги" class="w-full p-2.5 border rounded-xl text-sm">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-600 mb-1">Нэр томъёонууд (дор хаяж 4 мөр)</label>
-                            <textarea id="vocab-lines" rows="8" placeholder="Хурд - Нэгж хугацаанд туулсан зам&#10;Хурдатгал - Хурдны өөрчлөлтийн хурд&#10;Масс - Биеийн инерцийн хэмжээ&#10;Хүч - Биеийн хөдөлгөөнийг өөрчлөх үйлчлэл" class="w-full p-2.5 border rounded-xl text-xs"></textarea>
-                        </div>
-                        <button type="button" onclick="saveVocabQuiz()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow">
-                            <i class="fa-solid fa-qrcode mr-1"></i> Сорил үүсгэх & QR гаргах
-                        </button>
-                    </div>
+                    <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
+    <div>
+        <h3 class="text-base font-black text-gray-900 flex items-center gap-2">
+            <i class="fa-solid fa-table-list text-indigo-600"></i> Шинэ сорил үүсгэх
+        </h3>
+        <p class="text-[11px] text-gray-500 mt-1">
+            Доорх хүснэгтэд бичих эсвэл <strong>Excel-ээс 2–4 баганаар хуулж</strong> эхний нүдэндээ <strong>Ctrl + V</strong> дарна уу. 3, 4-р баганад өөр зөв орчуулгуудыг бичиж болно.
+        </p>
+    </div>
+
+    <div>
+        <label class="block text-[11px] font-bold text-gray-600 mb-1">Сорилын нэр</label>
+        <input id="vq-title" type="text" placeholder="Жнь: Unit 3 шинэ үг — 10-р анги"
+            class="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+    </div>
+
+    <!-- 4 баганатай Excel хүснэгт -->
+    <div class="border border-gray-200 rounded-xl overflow-hidden">
+        <div class="max-h-72 overflow-y-auto">
+            <table class="w-full text-xs border-collapse">
+                <thead class="bg-emerald-50 text-emerald-900 sticky top-0 z-10 border-b border-emerald-200">
+                    <tr>
+                        <th class="py-2 px-2 text-center w-8 font-black">№</th>
+                        <th class="py-2 px-2 text-left font-black">Англи үг</th>
+                        <th class="py-2 px-2 text-left font-black">Монгол орчуулга</th>
+                        <th class="py-2 px-2 text-left font-black">Өөр хариулт 1</th>
+                        <th class="py-2 px-2 text-left font-black">Өөр хариулт 2</th>
+                    </tr>
+                </thead>
+                <tbody id="vq-grid-body" class="divide-y divide-gray-100 bg-white"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="addVqRows(10)" class="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-lg text-[11px] font-bold border border-gray-300">
+                + 10 мөр нэмэх
+            </button>
+            <button type="button" onclick="clearVqGrid()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-[11px] font-bold border border-rose-200">
+                Хүснэгт цэвэрлэх
+            </button>
+        </div>
+        <span id="vq-word-stats" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">
+            0 үг
+        </span>
+    </div>
+
+    <!-- Тохиргооны хэсэг -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-gray-100">
+        <div>
+            <label class="block text-[10px] font-bold text-gray-500 mb-1">Чиглэл</label>
+            <select id="vq-direction" class="w-full px-2 py-2 border border-gray-300 rounded-xl text-[11px] font-semibold bg-white">
+                <option value="en-mn">Англи → Монгол</option>
+                <option value="mn-en">Монгол → Англи</option>
+                <option value="mixed">Холимог</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-gray-500 mb-1">Хариулах арга</label>
+            <select id="vq-mode" class="w-full px-2 py-2 border border-gray-300 rounded-xl text-[11px] font-semibold bg-white">
+                <option value="type">Бичиж хариулах</option>
+                <option value="mcq">4 хувилбараас сонгох</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-gray-500 mb-1">Хугацаа (мин, 0=хязгааргүй)</label>
+            <input id="vq-time" type="number" min="0" max="120" value="10"
+                class="w-full px-2 py-2 border border-gray-300 rounded-xl text-[11px] font-semibold">
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-gray-500 mb-1">Үсгийн алдаа</label>
+            <select id="vq-typo" class="w-full px-2 py-2 border border-gray-300 rounded-xl text-[11px] font-semibold bg-white">
+                <option value="flex2">Уян хатан (2 алдаа)</option>
+                <option value="flex1">Бага зэрэг (1 алдаа)</option>
+                <option value="strict">Яг зөв байх (0 алдаа)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+            <label class="block text-[10px] font-bold text-gray-500 mb-1">Сорилоос гарвал (анти-хуулах)</label>
+            <select id="vq-leave" class="w-full px-2 py-2 border border-gray-300 rounded-xl text-[11px] font-semibold bg-white">
+                <option value="count">Гарсан тоог тоолж тэмдэглэх</option>
+                <option value="finish">Сорил шууд дуусах</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-[10px] font-bold text-gray-500 mb-1">Оролцох ангиуд</label>
+            <div id="vq-classes-box" class="flex flex-wrap gap-1.5 pt-0.5 text-[11px] font-bold">
+                <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 border border-indigo-200 cursor-pointer">
+                    <input type="checkbox" id="vq-class-all" value="ALL" checked onchange="toggleAllVqClasses(this)"> Бүх анги
+                </label>
+                <!-- Танай classes хүснэгтээс автоматаар дүүрнэ -->
+            </div>
+        </div>
+    </div>
+
+    <button type="button" onclick="createVocabQuiz()"
+        class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black shadow flex items-center justify-center gap-2">
+        <i class="fa-solid fa-qrcode"></i> Сорил нийтлэх & QR гаргах
+    </button>
+</div>
 
                     <!-- Баруун тал: Live самбар -->
                     <div class="lg:col-span-2 bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
@@ -3137,6 +3226,180 @@
             omrPart3Scores = {};
             renderOmrDetectedFields();
         };
+
+// ==================== ШИНЭ ҮГИЙН СОРИЛ (EXCEL 4 БАГАНА + АНТИ-ХУУЛАХ) ====================
+let vqRowCount = 0;
+
+function initVqGrid(initialRows = 12) {
+    const tbody = document.getElementById('vq-grid-body');
+    if (!tbody || tbody.children.length > 0) return;
+    addVqRows(initialRows);
+    populateVqClasses();
+}
+
+function addVqRows(count = 10) {
+    const tbody = document.getElementById('vq-grid-body');
+    if (!tbody) return;
+    for (let i = 0; i < count; i++) {
+        vqRowCount++;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="px-1.5 py-1 text-center text-gray-400 font-bold text-[10px]">${vqRowCount}</td>
+            <td class="p-0"><input data-col="0" oninput="updateVqWordStats()" onpaste="handleVqPaste(event, this)" class="w-full px-2 py-1.5 text-xs focus:bg-indigo-50 focus:outline-none" placeholder="Англи үг"></td>
+            <td class="p-0"><input data-col="1" oninput="updateVqWordStats()" onpaste="handleVqPaste(event, this)" class="w-full px-2 py-1.5 text-xs focus:bg-indigo-50 focus:outline-none" placeholder="Монгол орчуулга"></td>
+            <td class="p-0"><input data-col="2" onpaste="handleVqPaste(event, this)" class="w-full px-2 py-1.5 text-xs focus:bg-indigo-50 focus:outline-none" placeholder="(заавал биш)"></td>
+            <td class="p-0"><input data-col="3" onpaste="handleVqPaste(event, this)" class="w-full px-2 py-1.5 text-xs focus:bg-indigo-50 focus:outline-none" placeholder="(заавал биш)"></td>
+        `;
+        tbody.appendChild(tr);
+    }
+}
+
+function clearVqGrid() {
+    const tbody = document.getElementById('vq-grid-body');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    vqRowCount = 0;
+    addVqRows(12);
+    updateVqWordStats();
+}
+
+// Excel-ээс 2-4 баганаар хуулж Ctrl+V дарахад хүснэгтэд автоматаар задарч орох
+function handleVqPaste(e, inputEl) {
+    const text = (e.clipboardData || window.clipboardData).getData('text');
+    if (!text || (!text.includes('\t') && !text.includes('\n'))) return;
+    e.preventDefault();
+
+    const rows = text.replace(/\r/g, '').split('\n').filter(r => r.trim() !== '');
+    const tbody = document.getElementById('vq-grid-body');
+    const startTr = inputEl.closest('tr');
+    const startRowIdx = Array.from(tbody.children).indexOf(startTr);
+    const startColIdx = parseInt(inputEl.dataset.col || '0', 10);
+
+    const neededRows = (startRowIdx + rows.length) - tbody.children.length;
+    if (neededRows > 0) addVqRows(neededRows);
+
+    rows.forEach((rowText, rOffset) => {
+        const cols = rowText.split('\t');
+        const tr = tbody.children[startRowIdx + rOffset];
+        if (!tr) return;
+        const inputs = tr.querySelectorAll('input');
+        cols.forEach((val, cOffset) => {
+            const targetCol = startColIdx + cOffset;
+            if (inputs[targetCol]) inputs[targetCol].value = val.trim();
+        });
+    });
+    updateVqWordStats();
+}
+
+function getVqWords() {
+    const tbody = document.getElementById('vq-grid-body');
+    if (!tbody) return [];
+    const words = [];
+    Array.from(tbody.children).forEach(tr => {
+        const inputs = tr.querySelectorAll('input');
+        const en = (inputs[0]?.value || '').trim();
+        const mn = (inputs[1]?.value || '').trim();
+        const alt1 = (inputs[2]?.value || '').trim();
+        const alt2 = (inputs[3]?.value || '').trim();
+        if (en && mn) {
+            const alts = [mn, alt1, alt2].filter(Boolean);
+            words.push({ en, mn, alts });
+        }
+    });
+    return words;
+}
+
+function updateVqWordStats() {
+    const el = document.getElementById('vq-word-stats');
+    if (!el) return;
+    const count = getVqWords().length;
+    const perWord = count > 0 ? (100 / count).toFixed(1) : 0;
+    el.textContent = count > 0 ? `${count} үг · 1 үг = ${perWord} оноо` : '0 үг';
+}
+
+function toggleAllVqClasses(allCb) {
+    document.querySelectorAll('.vq-class-cb').forEach(cb => {
+        if (allCb.checked) cb.checked = false;
+    });
+}
+
+function populateVqClasses() {
+    const box = document.getElementById('vq-classes-box');
+    if (!box) return;
+    // Хэрэв системд allClasses / classesCache массив байвал тэндээс ангиудыг дуудна
+    const list = (typeof allClasses !== 'undefined' && Array.isArray(allClasses))
+        ? allClasses.map(c => c.name || c)
+        : ['6А','6Б','6В','7А','7Б','7В','8А','8Б','9А','10А','10Б','10В','10Г','10Д'];
+    list.forEach(cls => {
+        const lbl = document.createElement('label');
+        lbl.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gray-50 border border-gray-200 cursor-pointer';
+        lbl.innerHTML = `<input type="checkbox" class="vq-class-cb" value="${cls}" onchange="if(this.checked) document.getElementById('vq-class-all').checked=false;"> ${cls}`;
+        box.appendChild(lbl);
+    });
+}
+
+// Уян хатан үсгийн алдаа шалгах алгоритм (Levenshtein + кирилл ойролцоо үсэг)
+function normalizeSimilarCyrillic(s) {
+    return (s || '').toLowerCase().trim()
+        .replace(/ө/g, 'о').replace(/ү/g, 'у')
+        .replace(/ё/g, 'е').replace(/э/g, 'е')
+        .replace(/й/g, 'и').replace(/ъ|ь/g, '')
+        .replace(/\s+/g, ' ');
+}
+
+function levenshteinDist(a, b) {
+    const dp = Array.from({ length: a.length + 1 }, () => []);
+    for (let i = 0; i <= a.length; i++) dp[i][0] = i;
+    for (let j = 0; j <= b.length; j++) dp[0][j] = j;
+    for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+            dp[i][j] = a[i - 1] === b[j - 1]
+                ? dp[i - 1][j - 1]
+                : 1 + Math.min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1]);
+        }
+    }
+    return dp[a.length][b.length];
+}
+
+function isVocabAnswerCorrect(userAns, validAnswers, typoMode = 'flex2') {
+    const rawUser = (userAns || '').toLowerCase().trim().replace(/\s+/g, ' ');
+    if (!rawUser) return false;
+    const maxErr = typoMode === 'strict' ? 0 : (typoMode === 'flex1' ? 1 : 2);
+    for (const ans of validAnswers) {
+        const rawAns = (ans || '').toLowerCase().trim().replace(/\s+/g, ' ');
+        if (rawUser === rawAns) return true;
+        if (maxErr > 0) {
+            const normU = normalizeSimilarCyrillic(rawUser);
+            const normA = normalizeSimilarCyrillic(rawAns);
+            if (levenshteinDist(normU, normA) <= maxErr) return true;
+        }
+    }
+    return false;
+}
+
+// Сорил үүсгэх тохиргоог цуглуулж авах
+function getVocabQuizConfig() {
+    const title = (document.getElementById('vq-title')?.value || '').trim();
+    const words = getVqWords();
+    const allChecked = document.getElementById('vq-class-all')?.checked;
+    const selectedClasses = allChecked
+        ? ['ALL']
+        : Array.from(document.querySelectorAll('.vq-class-cb:checked')).map(cb => cb.value);
+
+    return {
+        title,
+        words,
+        direction: document.getElementById('vq-direction')?.value || 'en-mn',
+        mode: document.getElementById('vq-mode')?.value || 'type',
+        timeLimitMin: parseInt(document.getElementById('vq-time')?.value || '0', 10),
+        typoMode: document.getElementById('vq-typo')?.value || 'flex2',
+        onLeave: document.getElementById('vq-leave')?.value || 'count',
+        classes: selectedClasses.length ? selectedClasses : ['ALL']
+    };
+}
+
+// Хуудас ачааллахад 4 баганатай хүснэгтийг бэлтгэнэ
+document.addEventListener('DOMContentLoaded', () => initVqGrid(12));
 
 </script>
     <!-- END SECTION 12 -->
