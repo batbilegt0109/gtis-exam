@@ -350,22 +350,27 @@ html.dark-mode .bg-indigo-50 {
                                 </div>
 
                                 <div class="mb-4">
-                                    <div class="flex justify-between items-center mb-2">
-                                       <!-- WORD (.docx) ФАЙЛААС ШУУД ТАТАХ -->
-<div class="mb-4 p-4 rounded-xl border-2 border-dashed border-emerald-400/70 bg-emerald-50/40 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-    <div>
-        <div class="text-xs font-black text-emerald-800 flex items-center gap-1.5">
-            <i class="fa-solid fa-file-word text-emerald-600 text-sm"></i> Word (.docx) файлаас автоматаар татах
-        </div>
-        <p class="text-[11px] text-gray-600 mt-0.5">
-            <code>A) / B) / C) / D)</code> сонголттой тест болон <code>Part 2: Бодлого</code> хэсгийг автоматаар задалж оруулна.
-        </p>
+
+                                 <!-- WORD (.docx) ТАТАХ + ШИНЭЭР ЭХЛЭХ / ЦЭВЭРЛЭХ (Тусдаа бүтэн мөр) -->
+<div class="mb-4 p-3 rounded-xl border border-dashed border-emerald-400 bg-emerald-50/40 flex flex-wrap items-center justify-between gap-2">
+    <div class="text-xs font-bold text-emerald-800 flex items-center gap-1.5">
+        <i class="fa-solid fa-file-word text-emerald-600"></i>
+        <span>Word (.docx) файлаас татах</span>
+        <span class="hidden sm:inline font-normal text-gray-500 text-[11px]">(Зөв хариу: сонголтын ард <code>*</code> эсвэл <code>Answer: B</code>)</span>
     </div>
-    <label class="cursor-pointer shrink-0 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow">
-        <i class="fa-solid fa-upload mr-1"></i> Word файл сонгох
-        <input type="file" accept=".docx" onchange="importExamFromWord(event)" class="hidden">
-    </label>
-</div> 
+    <div class="flex items-center gap-2">
+        <label class="cursor-pointer px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold shadow">
+            <i class="fa-solid fa-upload mr-1"></i> Word сонгох
+            <input type="file" accept=".docx" onchange="importExamFromWord(event)" class="hidden">
+        </label>
+        <button type="button" onclick="clearNewExamForm()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-bold">
+            <i class="fa-solid fa-broom mr-1"></i> Цэвэрлэх / Шинэ
+        </button>
+    </div>
+</div>  
+
+ <div class="flex justify-between items-center mb-2">
+  
 <h3 class="text-xs font-black text-gray-800 uppercase">I хэсэг: Сонгох тест</h3>
                                         <button type="button" onclick="addMcqField()" class="px-3 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold">
                                             + Асуулт нэмэх
@@ -937,6 +942,7 @@ html.dark-mode .bg-indigo-50 {
                                         <th class="p-2">Сурагч</th>
                                         <th class="p-2 text-center">Оноо</th>
                                         <th class="p-2 text-center">%</th>
+<th class="p-2 text-left">Оролдлогууд</th>
                                         <th class="p-2 text-right">Огноо / Цаг</th>
                                     </tr>
                                 </thead>
@@ -4417,6 +4423,200 @@ renderExamsGrid = function() {
             infoP.insertAdjacentElement('afterend', badge);
         }
     });
+};
+
+// ==================== 1. ШАЛГАЛТЫН МАТЕРИАЛ ЦЭВЭРЛЭХ / ШИНЭЭР ЭХЛЭХ ====================
+function clearNewExamForm() {
+    if (!confirm('Одоо бичсэн болон татсан бүх асуултыг цэвэрлээд шинээр эхлэх үү?')) return;
+    const t = document.getElementById('new-exam-title');
+    if (t) t.value = '';
+    const p2c = document.getElementById('new-part2-count');
+    const p3c = document.getElementById('new-part3-count');
+    if (p2c) p2c.value = 0;
+    if (p3c) p3c.value = 0;
+    if (typeof renderPart2Fields === 'function') renderPart2Fields();
+    if (typeof renderPart3Fields === 'function') renderPart3Fields();
+    const list = document.getElementById('mcq-list');
+    if (list) {
+        list.innerHTML = '';
+        addMcqField();
+    }
+    showToast('Шалгалтын маягт цэвэрлэгдлээ. Шинээр эхэлж болно!');
+}
+
+// ==================== 2. WORD (.docx) ЗӨВ ХАРИУ (* эсвэл Answer: B) АВТОМАТААР ТАНИХ ====================
+importExamFromWord = async function(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (typeof mammoth === 'undefined') {
+        return showToast('Word уншигч сан ачаалагдаагүй байна.', false);
+    }
+
+    try {
+        showToast('Word файлыг уншиж байна...');
+        const arrayBuffer = await file.arrayBuffer();
+        const result = await mammoth.extractRawText({ arrayBuffer });
+        const lines = (result.value || '').replace(/\r/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+        if (!lines.length) return showToast('Word файл хоосон байна.', false);
+
+        const titleEl = document.getElementById('new-exam-title');
+        if (titleEl && !titleEl.value.trim()) titleEl.value = lines[0].slice(0, 80);
+
+        const mcqList = document.getElementById('mcq-list');
+        if (mcqList) mcqList.innerHTML = '';
+
+        let curQ = null;
+        let inPart2 = false;
+        const parsedMcqs = [];
+        const parsedPart2 = [];
+        const ansLetterMap = { A:0, B:1, C:2, D:3, E:4, А:0, Б:1, В:2, Г:3, Д:4 };
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+
+            if (/^part\s*2/i.test(line) || (/^part/i.test(line) && /бодлого/i.test(line))) {
+                if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
+                curQ = null; inPart2 = true; continue;
+            }
+            if (inPart2) { parsedPart2.push(line); continue; }
+
+            // "Answer: B" эсвэл "Хариу: B" мөрийг таних
+            const ansLine = line.match(/^(?:answer|ans|хариу|зөв\s*хариу)\s*[:\-\)]\s*([A-EА-Д])/i);
+            if (ansLine) {
+                const target = parsedMcqs.length && (!curQ || curQ.opts.length === 0)
+                    ? parsedMcqs[parsedMcqs.length - 1]
+                    : curQ;
+                const letter = ansLine[1].toUpperCase();
+                if (target && ansLetterMap[letter] !== undefined) target.answer = ansLetterMap[letter];
+                continue;
+            }
+
+            // A) ..., B) ..., C) ..., D) ... сонголтыг таних (* байвал зөв хариу)
+            const optMatch = line.match(/^([A-EА-Д])[\)\.\:]\s*(.+)/);
+            if (optMatch && curQ) {
+                let txt = optMatch[2].trim();
+                if (/\*+$/.test(txt) || /^\*/.test(txt)) {
+                    curQ.answer = curQ.opts.length;
+                    txt = txt.replace(/^\*+|\*+$/g, '').trim();
+                }
+                curQ.opts.push(txt);
+                if (curQ.opts.length >= 4) {
+                    parsedMcqs.push(curQ);
+                    curQ = null;
+                }
+                continue;
+            }
+
+            if (/^part\s*1/i.test(line) || (i === 0 && line === titleEl?.value)) continue;
+            if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
+            curQ = { q: line.replace(/^\d+[\.\)]\s*/, ''), opts: [], answer: 0 };
+        }
+        if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
+
+        parsedMcqs.forEach(item => {
+            addMcqField();
+            const cards = document.querySelectorAll('.mcq-item');
+            const card = cards[cards.length - 1];
+            if (!card) return;
+            card.querySelector('.mcq-q').value = item.q;
+            item.opts.slice(0, 5).forEach((optText, idx) => {
+                const inp = card.querySelector('.mcq-o' + idx);
+                if (inp) inp.value = optText;
+            });
+            const ansSel = card.querySelector('.mcq-ans');
+            if (ansSel) ansSel.value = String(item.answer ?? 0);
+        });
+
+        if (parsedPart2.length > 0) {
+            const p2CountEl = document.getElementById('new-part2-count');
+            const p2Blocks = parsedPart2.join('\n').split(/(?=Бодлого\s*\d+)/i).filter(b => b.trim());
+            if (p2CountEl && p2Blocks.length > 0) {
+                p2CountEl.value = Math.min(p2Blocks.length, 10);
+                renderPart2Fields();
+                const p2Cards = document.querySelectorAll('.p2-item');
+                p2Blocks.forEach((txt, idx) => {
+                    const qInp = p2Cards[idx]?.querySelector('.p2-q');
+                    if (qInp) qInp.value = txt.replace(/\s+/g, ' ').trim();
+                });
+            }
+        }
+
+        event.target.value = '';
+        showToast(`Word файлаас ${parsedMcqs.length} тест${parsedPart2.length ? ' + II хэсэг' : ''} татлаа!`);
+    } catch (err) {
+        showToast('Word алдаа: ' + err.message, false);
+    }
+};
+
+// ==================== 3. LIVE САМБАРТ БҮХ ОРОЛДЛОГЫГ АРД НЬ ЖАГСААЖ ХАРУУЛАХ ====================
+loadVocabLive = async function() {
+    syncVocabSelector();
+    const examId = document.getElementById('vocab-exam-select')?.value;
+    const tbody = document.getElementById('vocab-live-tbody');
+    const stats = document.getElementById('vocab-live-stats');
+    if (!examId || !tbody) {
+        if (tbody) tbody.innerHTML = '';
+        if (stats) stats.textContent = '0 сурагч өгсөн';
+        return;
+    }
+
+    const { data } = await sb
+        .from('submissions')
+        .select('*')
+        .eq('exam_id', examId)
+        .order('created_at', { ascending: true });
+
+    const allRows = data || [];
+    const groupMap = new Map();
+
+    allRows.forEach(s => {
+        const key = `${normalizeClassName(s.student_class)}::${(s.student_name || '').trim().toLowerCase()}`;
+        if (!groupMap.has(key)) groupMap.set(key, []);
+        groupMap.get(key).push(s);
+    });
+
+    const summary = Array.from(groupMap.values()).map(list => {
+        const best = list.reduce((a, b) => ((b.score || 0) > (a.score || 0) ? b : a), list[0]);
+        const latest = list[list.length - 1];
+        return { best, latest, list };
+    }).sort((a, b) => (b.best.score || 0) - (a.best.score || 0));
+
+    if (stats) stats.textContent = `${summary.length} сурагч өгсөн (нийт ${allRows.length} оролдлого)`;
+
+    tbody.innerHTML = summary.map((item, i) => {
+        const s = item.best;
+        const latest = item.latest;
+        const allowRetake = !!(latest.answers && latest.answers._allow_retake);
+        const pct = Math.round((s.score / (s.max_score || 1)) * 100);
+        const rawTime = latest.created_at || latest.submitted_at || latest.inserted_at;
+        const dt = rawTime
+            ? new Date(rawTime).toLocaleString('mn-MN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+            : '-';
+
+        const attemptsHtml = item.list.map((att, idx) => {
+            const ap = Math.round((att.score / (att.max_score || 1)) * 100);
+            const cls = ap >= 80 ? 'bg-emerald-50 text-emerald-700' : ap >= 60 ? 'bg-amber-50 text-amber-700' : 'bg-rose-50 text-rose-700';
+            return `<span class="inline-block mr-1 mb-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold ${cls}">${idx + 1}: ${att.score}/${att.max_score} (${ap}%)</span>`;
+        }).join('');
+
+        return `
+            <tr>
+                <td class="p-2 text-gray-400 font-bold">${i + 1}</td>
+                <td class="p-2 font-semibold">${s.student_class}</td>
+                <td class="p-2">${s.student_name}</td>
+                <td class="p-2 text-center font-bold">${s.score}/${s.max_score}</td>
+                <td class="p-2 text-center font-bold ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}">${pct}%</td>
+                <td class="p-2 text-left">${attemptsHtml}</td>
+                <td class="p-2 text-right text-gray-500 whitespace-nowrap">
+                    <label class="inline-flex items-center gap-1 mr-2 cursor-pointer text-[10px] font-bold ${allowRetake ? 'text-emerald-700' : 'text-gray-500'}">
+                        <input type="checkbox" ${allowRetake ? 'checked' : ''} onchange="toggleRetakePermission('${latest.id}', this.checked, '${(s.student_name || '').replace(/'/g, '')}')" class="w-3.5 h-3.5 accent-emerald-600">
+                        Дахин
+                    </label>
+                    ${dt}
+                </td>
+            </tr>
+        `;
+    }).join('');
 };
 
 </script>
