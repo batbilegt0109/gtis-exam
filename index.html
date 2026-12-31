@@ -1248,7 +1248,7 @@ html.dark-mode .bg-indigo-50 {
 
         // ---- EXAMS (I, II, III ХЭСЭГ) ----
         async function loadMyExams() {
-            const { data } = await sb.from('exams').select('*').eq('teacher_id', currentUser.id).order('created_at', { ascending: false });
+            const { data } = await sb.from('exams').select('*').eq('teacher_id', currentUser.id);
             myExams = data || [];
             renderGradeFilters();
             renderExamsGrid();
@@ -1523,7 +1523,7 @@ html.dark-mode .bg-indigo-50 {
 
         // ---- CLASSES & STUDENTS (SUPABASE CLOUD) ----
         async function loadClassesFromCloud() {
-            const { data: classes, error } = await sb.from('classes').select('*, students(*)').eq('teacher_id', currentUser.id).order('created_at', { ascending: false });
+            const { data: classes, error } = await sb.from('classes').select('*, students(*)').eq('teacher_id', currentUser.id);
             if (error) { console.warn(error); return; }
             myClasses = classes || [];
             const list = document.getElementById('classes-list');
@@ -1944,7 +1944,7 @@ html.dark-mode .bg-indigo-50 {
 
         // ---- ADMIN ----
         async function loadAdminUsers() {
-            const { data } = await sb.from('profiles').select('*').order('created_at', { ascending: false });
+            const { data } = await sb.from('profiles').select('*');
             document.getElementById('admin-users-body').innerHTML = (data || []).map(u => `
                 <tr>
                     <td class="p-2.5 font-semibold">${u.full_name || '-'}</td>
@@ -4581,7 +4581,7 @@ loadVocabLive = async function() {
         .from('submissions')
         .select('*')
         .eq('exam_id', examId)
-        .order('created_at', { ascending: true });
+        ;
 
     const allRows = data || [];
     const groupMap = new Map();
@@ -5175,6 +5175,73 @@ loadClassesFromCloud = async function() {
         `;
     }).join('');
 };
+
+// ==================== АВТОМАТ ХОЛБОГЧ: OMR + LIVE САМБАР ====================
+(function() {
+    async function forceLoadOmrAndLive() {
+        try {
+            if (typeof sb === 'undefined') return;
+
+            // 1. Хэрэв myExams хоосон бол шууд Supabase-аас татах
+            if (!window.myExams || !myExams.length) {
+                const { data: ex } = await sb.from('exams').select('*');
+                if (ex && ex.length) window.myExams = ex;
+            }
+            // 2. Хэрэв myClasses хоосон бол шууд Supabase-аас татах
+            if (!window.myClasses || !myClasses.length) {
+                const { data: cl } = await sb.from('classes').select('*, students(*)');
+                if (cl && cl.length) window.myClasses = cl;
+            }
+
+            // 3. OMR: "1. Аль шалгалтыг уншуулах вэ?" сонголтыг дүүргэх
+            const omrExamSel = document.getElementById('omr-exam-select');
+            if (omrExamSel && window.myExams && myExams.length) {
+                const prev = omrExamSel.value;
+                omrExamSel.innerHTML = myExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+                if (prev && myExams.some(e => e.id === prev)) omrExamSel.value = prev;
+            }
+
+            // 4. OMR: "Анги" болон "Сурагч" сонголтыг дүүргэх
+            const omrClsSel = document.getElementById('omr-class-select');
+            if (omrClsSel && window.myClasses && myClasses.length) {
+                const prevCls = omrClsSel.value;
+                omrClsSel.innerHTML = myClasses.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+                if (prevCls && myClasses.some(c => c.id === prevCls)) omrClsSel.value = prevCls;
+
+                const omrStuSel = document.getElementById('omr-student-select');
+                const clsObj = myClasses.find(c => c.id === omrClsSel.value) || myClasses[0];
+                if (omrStuSel && clsObj && clsObj.students) {
+                    const stus = [...clsObj.students].sort((a, b) => (a.roll_number || 0) - (b.roll_number || 0));
+                    omrStuSel.innerHTML = stus.map(s => {
+                        const label = s.student_code ? `${s.student_code} ${s.full_name}` : s.full_name;
+                        return `<option value="${s.id}">${label}</option>`;
+                    }).join('');
+                }
+            }
+
+            // 5. LIVE САМБАР: Шалгалтын сонголтыг дүүргээд дүнг татах
+            const liveSel = document.getElementById('vocab-exam-select');
+            if (liveSel && window.myExams && myExams.length) {
+                const prevLive = liveSel.value;
+                liveSel.innerHTML = myExams.map(e => `<option value="${e.id}">${e.exam_type === 'vocab' ? '📘 ' : '📝 '}${e.title}</option>`).join('');
+                if (prevLive && myExams.some(e => e.id === prevLive)) liveSel.value = prevLive;
+            }
+            if (typeof loadVocabLive === 'function' && liveSel && liveSel.value) {
+                await loadVocabLive();
+            }
+        } catch (err) {
+            console.error('Auto-sync error:', err);
+        }
+    }
+
+    // Хуудас нээгдсэнээс 1.5 секундын дараа болон таб солих болгонд автоматаар ажиллуулах
+    setTimeout(forceLoadOmrAndLive, 1500);
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('button') && (e.target.textContent.includes('Зургаас унших') || e.target.textContent.includes('Шууд дүн') || e.target.textContent.includes('Нэр томъёо') || e.target.textContent.includes('Хариултын бүртгэл'))) {
+            setTimeout(forceLoadOmrAndLive, 300);
+        }
+    });
+})();
 
 </script>
     <!-- END SECTION 12 -->
