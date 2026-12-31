@@ -1100,7 +1100,7 @@ html.dark-mode .bg-indigo-50 {
                 <i class="fa-solid fa-keyboard text-indigo-600"></i> 4. Ангийн нэр ба Сурагчийн нэр
             </h3>
             <ul class="list-disc pl-4 space-y-1 text-xs leading-relaxed">
-                <li>Ангийн нэрийг бичсэн хэвээр нь <strong>жижиг үсгээр</strong> хадгална (жнь: <code>10b</code> → <code>10b</code>, <code>10Б</code> → <code>10б</code>).</li>
+                <li>Ангийн нэрийг бичсэн хэвээр нь хадгална (жнь: <code>10b</code> → <code>10b</code>, <code>10Б</code> → <code>10б</code>).</li>
                 <li>Сурагчийн овог нэр болон асуултын текст огт өөрчлөгдөхгүй.</li>
             </ul>
         </div>
@@ -2431,43 +2431,243 @@ html.dark-mode .bg-indigo-50 {
             });
         }
 
-        
-
-        // ==================== WORD (.doc) & POWERPOINT (.html slide) EXPORT ====================
+        // ==================== МЭРГЭЖЛИЙН WORD (.doc) ТАЙЛАН — A/B/C/D, p, D, KR-20, ТҮВШИН ====================
         function exportAnalyticsWord() {
-            if (!anSubmissions.length) return showToast('Экспортлох өгөгдөл алга', false);
             const examId = document.getElementById('an-exam-select')?.value;
             const exam = myExams.find(e => e.id === examId);
+            const clsVal = document.getElementById('an-class-filter')?.value || 'ALL';
+            const varVal = document.getElementById('an-variant-filter')?.value || 'ALL';
+            if (!exam || !anSubmissions.length) return showToast('Экспортлох өгөгдөл алга', false);
+
+            // Нэг сурагчийн хамгийн өндөр дүнг л авна
+            const filtered = anSubmissions.filter(s => {
+                const matchCls = clsVal === 'ALL' || normalizeClassName(s.student_class) === clsVal;
+                const v = s.answers?._variant || 'А';
+                const matchVar = varVal === 'ALL' || v === varVal;
+                return matchCls && matchVar;
+            });
+            const bestMap = new Map();
+            filtered.forEach(s => {
+                const key = `${normalizeClassName(s.student_class)}::${(s.student_name || '').trim().toLowerCase()}`;
+                const prev = bestMap.get(key);
+                if (!prev || (Number(s.score) || 0) > (Number(prev.score) || 0)) bestMap.set(key, s);
+            });
+            const rows = Array.from(bestMap.values()).sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+            const n = rows.length;
+            if (!n) return showToast('Экспортлох өгөгдөл алга', false);
+
+            const maxPossible = calcExamMaxScore(exam);
+            const pcts = rows.map(s => Math.round((s.score / (s.max_score || maxPossible)) * 100));
+            const avg = Math.round(pcts.reduce((a, b) => a + b, 0) / n);
+            const passCnt = pcts.filter(p => p >= 60).length;
+            const qualCnt = pcts.filter(p => p >= 80).length;
+            const passRate = Math.round((passCnt / n) * 100);
+            const qualRate = Math.round((qualCnt / n) * 100);
+
+            // Дээд 27% ба Доод 27% (D - ялгах чадвар бодох)
+            const k27 = Math.max(1, Math.round(n * 0.27));
+            const topGroup = rows.slice(0, k27);
+            const botGroup = rows.slice(Math.max(0, n - k27));
+
+            const qs = exam.questions || [];
+            const letters = ['A', 'B', 'C', 'D', 'E'];
+            let sumPQ = 0;
+
+            const itemRows = qs.map((q, idx) => {
+                const part = q.part || 1;
+                const label = part === 2 ? (q.label || `2.${idx + 1}`) : part === 3 ? (q.label || `З${idx + 1}`) : `${idx + 1}`;
+                const skill = q.skill || q.q || `Асуулт ${label}`;
+                const dist = [0, 0, 0, 0, 0];
+                let hitTotal = 0, topHit = 0, botHit = 0;
+
+                const isHit = (s) => {
+                    const ans = s.answers?.[q.id];
+                    if (part === 1) return Number(ans) === Number(q.answer);
+                    if (part === 2) {
+                        const cm = q.sub_answers || {};
+                        const keys = Object.keys(cm);
+                        return keys.length && ans && keys.every(k => String(ans[k] || '').trim() === String(cm[k]).trim());
+                    }
+                    if (part === 3) return (parseFloat(ans || '0') >= (q.max_score || 5));
+                    return false;
+                };
+
+                rows.forEach(s => {
+                    if (part === 1) {
+                        const a = s.answers?.[q.id];
+                        if (a !== undefined && a >= 0 && a <= 4) dist[a]++;
+                    }
+                    if (isHit(s)) hitTotal++;
+                });
+                topGroup.forEach(s => { if (isHit(s)) topHit++; });
+                botGroup.forEach(s => { if (isHit(s)) botHit++; });
+
+                const p = hitTotal / n;
+                const pPct = Math.round(p * 100);
+                sumPQ += p * (1 - p);
+                const D = ((topHit / topGroup.length) - (botHit / botGroup.length));
+                const dStr = D.toFixed(2);
+                const dLabel = D >= 0.4 ? 'маш сайн' : D >= 0.3 ? 'сайн' : D >= 0.2 ? 'засвар шаардлагатай' : 'муу — дахин бичих';
+                const pLabel = pPct >= 90 ? 'хэт амархан' : pPct <= 20 ? 'хэт хэцүү' : 'тохирсон';
+                const correctLetter = part === 1 ? (letters[q.answer] || 'A') : '-';
+                const barColor = pPct >= 80 ? '#10b981' : pPct >= 60 ? '#d97706' : '#dc2626';
+
+                return { label, part, skill, correctLetter, pPct, pLabel, dStr, dLabel, dist, barColor };
+            });
+
+            // KR-20 найдвартай байдал
+            const scores = rows.map(s => Number(s.score) || 0);
+            const meanScore = scores.reduce((a, b) => a + b, 0) / n;
+            const variance = scores.reduce((a, b) => a + Math.pow(b - meanScore, 2), 0) / Math.max(1, n);
+            const k = qs.length;
+            const kr20 = (k > 1 && variance > 0) ? ((k / (k - 1)) * (1 - (sumPQ / variance))) : 0;
+            const krText = kr20 >= 0.8 ? 'маш сайн' : kr20 >= 0.7 ? 'сайн' : kr20 >= 0.6 ? 'боломжийн' : 'сул — дүнг болгоомжтой тайлбарла';
+
+            const sortedItems = [...itemRows].sort((a, b) => b.pPct - a.pPct);
+            const bestItem = sortedItems[0];
+            const weakItem = sortedItems[sortedItems.length - 1];
+            const today = new Date().toISOString().slice(0, 10);
+
+            // Түвшний үнэлгээ (VIII -> I)
+            const levels = [
+                { key: 'VIII', range: '90–100%', list: [] },
+                { key: 'VII',  range: '80–89%',  list: [] },
+                { key: 'VI',   range: '70–79%',  list: [] },
+                { key: 'V',    range: '60–69%',  list: [] },
+                { key: 'IV',   range: '50–59%',  list: [] },
+                { key: 'III',  range: '40–49%',  list: [] },
+                { key: 'II',   range: '30–39%',  list: [] },
+                { key: 'I',    range: '0–29%',   list: [] }
+            ];
+            rows.forEach((s, i) => {
+                const p = pcts[i];
+                const lIdx = p >= 90 ? 0 : p >= 80 ? 1 : p >= 70 ? 2 : p >= 60 ? 3 : p >= 50 ? 4 : p >= 40 ? 5 : p >= 30 ? 6 : 7;
+                const pure = typeof getPureNameOnly === 'function' ? getPureNameOnly(s.student_name) : s.student_name;
+                levels[lIdx].list.push(`${pure} (${normalizeClassName(s.student_class)})`);
+            });
+
             const html = `
-                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
-                <head><meta charset='utf-8'><title>GTIS Тайлан</title></head>
-                <body style="font-family:Arial,sans-serif;">
-                    <h2>${exam ? exam.title : 'Шалгалтын тайлан'}</h2>
-                    <p><b>Оролцсон сурагч:</b> ${document.getElementById('an-kpi-count').textContent} | 
-                       <b>Дундаж:</b> ${document.getElementById('an-kpi-avg').textContent} | 
-                       <b>Амжилт:</b> ${document.getElementById('an-kpi-pass').textContent} | 
-                       <b>Чанар:</b> ${document.getElementById('an-kpi-qual').textContent}</p>
-                    <p><b>Сайн эзэмшсэн:</b> ${document.getElementById('an-best-q').textContent}</p>
-                    <p><b>Анхаарах асуулт:</b> ${document.getElementById('an-weak-q').textContent}</p>
-                    <table border="1" cellspacing="0" cellpadding="6" style="border-collapse:collapse;width:100%;font-size:12px;">
-                        <tr style="background:#eef2ff;"><th>#</th><th>Анги</th><th>Сурагч</th><th>Оноо</th><th>%</th></tr>
-                        ${anSubmissions.map((s, i) => `
+            <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word'>
+            <head><meta charset='utf-8'><title>${exam.title} — Шалгалтын анализ</title></head>
+            <body style="font-family:Arial,sans-serif;color:#1f2937;font-size:11px;line-height:1.45;">
+                <h1 style="color:#1e1b4b;margin-bottom:4px;font-size:20px;">${exam.title}: шалгалтын анализ</h1>
+                <p style="color:#6b7280;margin-top:0;font-size:11px;">
+                    <b>Огноо:</b> ${today} &nbsp;&nbsp;|&nbsp;&nbsp;
+                    <b>Хамрах хүрээ:</b> ${clsVal === 'ALL' ? 'Бүх анги' : clsVal} &nbsp;&nbsp;|&nbsp;&nbsp;
+                    <b>Асуулт:</b> ${k} (${maxPossible} оноо)
+                </p>
+
+                <h2 style="color:#312e81;font-size:14px;border-bottom:2px solid #e5e7eb;padding-bottom:4px;">Ерөнхий үзүүлэлт</h2>
+                <table border="1" cellspacing="0" cellpadding="8" style="border-collapse:collapse;width:100%;text-align:center;margin-bottom:10px;border-color:#d1d5db;">
+                    <tr style="background:#f3f4f6;font-weight:bold;">
+                        <td>Оролцсон сурагч</td><td>Дундаж</td><td>Амжилт (≥60%)</td><td>Чанар (≥80%)</td>
+                    </tr>
+                    <tr style="font-size:18px;font-weight:900;">
+                        <td>${n}</td>
+                        <td style="color:#4338ca;">${avg}%</td>
+                        <td style="color:#059669;">${passRate}%</td>
+                        <td style="color:#d97706;">${qualRate}%</td>
+                    </tr>
+                </table>
+                ${bestItem ? `<p style="margin:3px 0;"><b>Хамгийн сайн эзэмшсэн агуулга:</b> ${bestItem.skill} (${bestItem.pPct}%)</p>` : ''}
+                ${weakItem ? `<p style="margin:3px 0;"><b>Цаашид анхаарах агуулга:</b> ${weakItem.skill} (${weakItem.pPct}%)</p>` : ''}
+
+                <h2 style="color:#312e81;font-size:14px;border-bottom:2px solid #e5e7eb;padding-bottom:4px;margin-top:16px;">Асуулт тус бүрийн гүйцэтгэл (A–D сонголтын тархалт)</h2>
+                <table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%;border-color:#d1d5db;font-size:10px;">
+                    <tr style="background:#eef2ff;font-weight:bold;text-align:center;">
+                        <th width="28">№</th><th align="left">Агуулга</th><th width="36">Зөв</th><th width="110">Гүйцэтгэл</th>
+                        <th width="28">A</th><th width="28">B</th><th width="28">C</th><th width="28">D</th>
+                    </tr>
+                    ${itemRows.map(r => `
+                        <tr>
+                            <td align="center"><b>${r.label}</b></td>
+                            <td>${r.skill}</td>
+                            <td align="center" style="font-weight:bold;color:#059669;">${r.correctLetter}</td>
+                            <td>
+                                <table cellspacing="0" cellpadding="0" style="width:100%;background:#f3f4f6;">
+                                    <tr>
+                                        <td style="width:${Math.max(2, r.pPct)}%;background:${r.barColor};height:10px;"></td>
+                                        <td></td>
+                                    </tr>
+                                </table>
+                                <div style="font-weight:bold;text-align:right;">${r.pPct}%</div>
+                            </td>
+                            <td align="center" style="${r.correctLetter === 'A' ? 'background:#d1fae5;font-weight:bold;' : ''}">${r.part === 1 ? r.dist[0] : '-'}</td>
+                            <td align="center" style="${r.correctLetter === 'B' ? 'background:#d1fae5;font-weight:bold;' : ''}">${r.part === 1 ? r.dist[1] : '-'}</td>
+                            <td align="center" style="${r.correctLetter === 'C' ? 'background:#d1fae5;font-weight:bold;' : ''}">${r.part === 1 ? r.dist[2] : '-'}</td>
+                            <td align="center" style="${r.correctLetter === 'D' ? 'background:#d1fae5;font-weight:bold;' : ''}">${r.part === 1 ? r.dist[3] : '-'}</td>
+                        </tr>
+                    `).join('')}
+                </table>
+                <p style="font-size:9px;color:#6b7280;margin-top:3px;">A–D: тухайн хувилбарыг сонгосон сурагчийн тоо. Ногоон нүд нь зөв хариулт.</p>
+
+                <h2 style="color:#312e81;font-size:14px;border-bottom:2px solid #e5e7eb;padding-bottom:4px;margin-top:16px;">Асуултын чанарын шинжилгээ</h2>
+                <p style="margin:4px 0 8px;"><b>KR-20 найдвартай байдал:</b> ${kr20.toFixed(2)} (${krText})</p>
+                <table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%;border-color:#d1d5db;font-size:10px;">
+                    <tr style="background:#eef2ff;font-weight:bold;text-align:center;">
+                        <th>№</th><th>Хэсэг</th><th align="left">Агуулга</th><th>Хүндрэл (p)</th><th>Үнэлгээ</th><th>Ялгах (D)</th><th>D-ийн үнэлгээ</th>
+                    </tr>
+                    ${itemRows.map(r => `
+                        <tr>
+                            <td align="center"><b>${r.label}</b></td>
+                            <td align="center">${r.part === 2 ? 'II' : r.part === 3 ? 'III' : 'I'}</td>
+                            <td>${r.skill}</td>
+                            <td align="center">${r.pPct}%</td>
+                            <td align="center">${r.pLabel}</td>
+                            <td align="center"><b>${r.dStr}</b></td>
+                            <td align="center">${r.dLabel}</td>
+                        </tr>
+                    `).join('')}
+                </table>
+
+                <h2 style="color:#312e81;font-size:14px;border-bottom:2px solid #e5e7eb;padding-bottom:4px;margin-top:16px;">Түвшний үнэлгээ (VIII–I)</h2>
+                <table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%;border-color:#d1d5db;font-size:10px;">
+                    <tr style="background:#eef2ff;font-weight:bold;">
+                        <th width="50">Түвшин</th><th width="70">Гүйцэтгэл</th><th width="45">Тоо</th><th width="45">Хувь</th><th align="left">Сурагчид</th>
+                    </tr>
+                    ${levels.map(l => `
+                        <tr>
+                            <td align="center"><b>${l.key}</b></td>
+                            <td align="center">${l.range}</td>
+                            <td align="center"><b>${l.list.length}</b></td>
+                            <td align="center">${Math.round((l.list.length / n) * 100)}%</td>
+                            <td>${l.list.length ? l.list.join(', ') : '–'}</td>
+                        </tr>
+                    `).join('')}
+                </table>
+
+                <h2 style="color:#312e81;font-size:14px;border-bottom:2px solid #e5e7eb;padding-bottom:4px;margin-top:16px;">Сурагч тус бүрийн дүн</h2>
+                <table border="1" cellspacing="0" cellpadding="5" style="border-collapse:collapse;width:100%;border-color:#d1d5db;font-size:10px;">
+                    <tr style="background:#eef2ff;font-weight:bold;text-align:center;">
+                        <th>№</th><th>Анги</th><th align="left">Сурагч</th><th>Оноо</th><th>Хувь</th><th>Зөрүү</th><th>Түвшин</th>
+                    </tr>
+                    ${rows.map((s, i) => {
+                        const p = pcts[i];
+                        const diff = p - avg;
+                        const lvlKey = p >= 90 ? 'VIII' : p >= 80 ? 'VII' : p >= 70 ? 'VI' : p >= 60 ? 'V' : p >= 50 ? 'IV' : p >= 40 ? 'III' : p >= 30 ? 'II' : 'I';
+                        return `
                             <tr>
-                                <td>${i + 1}</td>
-                                <td>${s.student_class}</td>
+                                <td align="center">${i + 1}</td>
+                                <td align="center">${s.student_class}</td>
                                 <td>${s.student_name}</td>
-                                <td align="center">${s.score}/${s.max_score}</td>
-                                <td align="center">${Math.round((s.score / (s.max_score || 1)) * 100)}%</td>
+                                <td align="center"><b>${s.score}/${s.max_score || maxPossible}</b></td>
+                                <td align="center" style="font-weight:bold;color:${p >= 80 ? '#059669' : p >= 60 ? '#d97706' : '#dc2626'};">${p}%</td>
+                                <td align="center">${diff > 0 ? '+' + diff : diff}</td>
+                                <td align="center"><b>${lvlKey}</b></td>
                             </tr>
-                        `).join('')}
-                    </table>
-                </body></html>
-            `;
+                        `;
+                    }).join('')}
+                </table>
+                <p style="font-size:9px;color:#9ca3af;margin-top:12px;text-align:right;">GTIS Exam · Тайлан үүсгэсэн огноо: ${today}</p>
+            </body></html>`;
+
             const a = document.createElement('a');
             a.href = URL.createObjectURL(new Blob(['\ufeff', html], { type: 'application/msword' }));
-            a.download = 'GTIS_Shalgalt_Tailan.doc';
+            a.download = `${(exam.title || 'GTIS').replace(/[^a-zA-Z0-9А-Яа-яЁёҮүӨө\-_]/g, '_')}_analiz.doc`;
             a.click();
         }
+
+     
 
         function exportAnalyticsSlides() {
             if (!anSubmissions.length) return showToast('Экспортлох өгөгдөл алга', false);
