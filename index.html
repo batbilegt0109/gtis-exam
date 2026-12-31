@@ -810,6 +810,68 @@ html.dark-mode .bg-indigo-50 {
                         </table>
                     </div>
                 </div>
+<!-- Түвшний үнэлгээ (I–VIII) -->
+                <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                    <div class="mb-3">
+                        <h3 class="text-sm font-black text-gray-900 border-l-4 border-emerald-500 pl-2.5">Түвшний үнэлгээ</h3>
+                        <p class="text-[11px] text-gray-500 mt-1">Гүйцэтгэлийн хувиар тогтоосон түвшин бүрд хэдэн сурагч багтсан.</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-gray-50 text-gray-600 border-b">
+                                <tr>
+                                    <th class="p-2.5 w-16">Түвшин</th>
+                                    <th class="p-2.5 w-24">Гүйцэтгэл</th>
+                                    <th class="p-2.5 w-28 text-center">Сурагчийн тоо</th>
+                                    <th class="p-2.5 w-24 text-center">Эзлэх хувь</th>
+                                    <th class="p-2.5">Сурагчид</th>
+                                </tr>
+                            </thead>
+                            <tbody id="an-levels-tbody" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Дүнгийн стандарт биелэлт -->
+                <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-3">
+                        <div>
+                            <h3 class="text-sm font-black text-gray-900 border-l-4 border-indigo-500 pl-2.5">Дүнгийн стандарт биелэлт</h3>
+                            <p class="text-[11px] text-gray-500 mt-1">Анги бүрээр: хамрагдалт, амжилт, чанар, гүйцэтгэл болон түвшин тус бүрд хэдэн сурагч багтсан.</p>
+                        </div>
+                        <button type="button" onclick="exportStandardExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow whitespace-nowrap">
+                            <i class="fa-solid fa-file-excel mr-1"></i> Excel файлаар татах
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left border-collapse">
+                            <thead class="bg-gray-50 text-gray-600 border-b">
+                                <tr>
+                                    <th rowspan="2" class="p-2 border-r text-center">№</th>
+                                    <th rowspan="2" class="p-2 border-r">Хичээл / Шалгалт</th>
+                                    <th rowspan="2" class="p-2 border-r text-center">Анги</th>
+                                    <th rowspan="2" class="p-2 border-r text-center">Хамрагдах</th>
+                                    <th rowspan="2" class="p-2 border-r text-center">Хамрагдсан</th>
+                                    <th rowspan="2" class="p-2 border-r text-center">Амжилт</th>
+                                    <th rowspan="2" class="p-2 border-r text-center">Чанар</th>
+                                    <th rowspan="2" class="p-2 border-r text-center">Гүйцэтгэл</th>
+                                    <th colspan="8" class="p-2 text-center border-b">Түвшин</th>
+                                </tr>
+                                <tr>
+                                    <th class="p-1.5 text-center">I</th>
+                                    <th class="p-1.5 text-center">II</th>
+                                    <th class="p-1.5 text-center">III</th>
+                                    <th class="p-1.5 text-center">IV</th>
+                                    <th class="p-1.5 text-center">V</th>
+                                    <th class="p-1.5 text-center">VI</th>
+                                    <th class="p-1.5 text-center">VII</th>
+                                    <th class="p-1.5 text-center">VIII</th>
+                                </tr>
+                            </thead>
+                            <tbody id="an-standard-tbody" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
             </section>
             <!-- END SECTION 08 -->
             
@@ -4842,6 +4904,188 @@ _finalAnalysisObserver.observe(document.body, { childList: true, subtree: true }
     setTimeout(unlockRetakeStudents, 1200);
     document.addEventListener('change', () => setTimeout(unlockRetakeStudents, 600));
 })();
+
+// ==================== ТҮВШНИЙ ҮНЭЛГЭЭ (I–VIII) & ДҮНГИЙН СТАНДАРТ БИЕЛЭЛТ ====================
+const GTIS_LEVELS = [
+    { key: 'VIII', min: 90, max: 100, range: '90–100%' },
+    { key: 'VII',  min: 80, max: 89,  range: '80–89%' },
+    { key: 'VI',   min: 70, max: 79,  range: '70–79%' },
+    { key: 'V',    min: 60, max: 69,  range: '60–69%' },
+    { key: 'IV',   min: 50, max: 59,  range: '50–59%' },
+    { key: 'III',  min: 40, max: 49,  range: '40–49%' },
+    { key: 'II',   min: 30, max: 39,  range: '30–39%' },
+    { key: 'I',    min: 0,  max: 29,  range: '0–29%' }
+];
+
+function getLevelIndex(pct) {
+    if (pct >= 90) return 0; // VIII
+    if (pct >= 80) return 1; // VII
+    if (pct >= 70) return 2; // VI
+    if (pct >= 60) return 3; // V
+    if (pct >= 50) return 4; // IV
+    if (pct >= 40) return 5; // III
+    if (pct >= 30) return 6; // II
+    return 7;                // I
+}
+
+let lastStandardRows = [];
+
+function renderLevelsAndStandardTables() {
+    const levelsTb = document.getElementById('an-levels-tbody');
+    const stdTb = document.getElementById('an-standard-tbody');
+    if (!levelsTb || !stdTb) return;
+
+    const examId = document.getElementById('an-exam-select')?.value;
+    const exam = myExams.find(e => e.id === examId);
+    const clsVal = document.getElementById('an-class-filter')?.value || 'ALL';
+    const varVal = document.getElementById('an-variant-filter')?.value || 'ALL';
+
+    if (!exam || !anSubmissions.length) {
+        levelsTb.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-gray-400">Өгөгдөл алга</td></tr>`;
+        stdTb.innerHTML = `<tr><td colspan="16" class="p-4 text-center text-gray-400">Өгөгдөл алга</td></tr>`;
+        lastStandardRows = [];
+        return;
+    }
+
+    const maxPossible = calcExamMaxScore(exam);
+    // Шүүлтийн дагуу авч, нэг сурагчийн хамгийн өндөр дүнг л үлдээнэ
+    const filtered = anSubmissions.filter(s => {
+        const matchCls = clsVal === 'ALL' || normalizeClassName(s.student_class) === clsVal;
+        const v = s.answers?._variant || 'А';
+        const matchVar = varVal === 'ALL' || v === varVal;
+        return matchCls && matchVar;
+    });
+
+    const bestMap = new Map();
+    filtered.forEach(s => {
+        const key = `${normalizeClassName(s.student_class)}::${(s.student_name || '').trim().toLowerCase()}`;
+        const prev = bestMap.get(key);
+        if (!prev || (Number(s.score) || 0) > (Number(prev.score) || 0)) {
+            bestMap.set(key, s);
+        }
+    });
+    const rows = Array.from(bestMap.values());
+    const totalStudents = rows.length;
+
+    // 1. Түвшний үнэлгээ хүснэгт (VIII -> I)
+    const buckets = GTIS_LEVELS.map(() => []);
+    rows.forEach(s => {
+        const pct = Math.round((s.score / (s.max_score || maxPossible)) * 100);
+        const lIdx = getLevelIndex(pct);
+        const pureName = typeof getPureNameOnly === 'function' ? getPureNameOnly(s.student_name) : s.student_name;
+        buckets[lIdx].push(`${pureName} (${normalizeClassName(s.student_class)})`);
+    });
+
+    levelsTb.innerHTML = GTIS_LEVELS.map((lvl, i) => {
+        const list = buckets[i];
+        const share = totalStudents ? Math.round((list.length / totalStudents) * 100) : 0;
+        return `
+            <tr>
+                <td class="p-2.5 font-black text-gray-900">${lvl.key}</td>
+                <td class="p-2.5 text-gray-600">${lvl.range}</td>
+                <td class="p-2.5 text-center font-bold">${list.length}</td>
+                <td class="p-2.5 text-center font-bold">${share}%</td>
+                <td class="p-2.5 text-gray-700 leading-relaxed">${list.length ? list.join(', ') : '-'}</td>
+            </tr>
+        `;
+    }).join('') + `
+        <tr class="bg-gray-50 font-black">
+            <td class="p-2.5" colspan="2">Нийт</td>
+            <td class="p-2.5 text-center">${totalStudents}</td>
+            <td class="p-2.5 text-center">100%</td>
+            <td class="p-2.5"></td>
+        </tr>
+    `;
+
+    // 2. Дүнгийн стандарт биелэлт (анги бүрээр)
+    const clsNames = [...new Set(rows.map(s => normalizeClassName(s.student_class)))].filter(Boolean).sort();
+    lastStandardRows = [];
+    let grandExpected = 0, grandAttended = 0, grandPass = 0, grandQual = 0, grandPctSum = 0;
+    const grandLevels = [0, 0, 0, 0, 0, 0, 0, 0]; // VIII..I
+
+    stdTb.innerHTML = clsNames.map((cn, idx) => {
+        const cRows = rows.filter(s => normalizeClassName(s.student_class) === cn);
+        const clsObj = (myClasses || []).find(c => normalizeClassName(c.name) === cn);
+        const expected = clsObj && clsObj.students ? clsObj.students.length : cRows.length;
+        const attended = cRows.length;
+        const pcts = cRows.map(s => Math.round((s.score / (s.max_score || maxPossible)) * 100));
+        const passCnt = pcts.filter(p => p >= 60).length;
+        const qualCnt = pcts.filter(p => p >= 80).length;
+        const avgPct = attended ? Math.round(pcts.reduce((a, b) => a + b, 0) / attended) : 0;
+        const passRate = attended ? Math.round((passCnt / attended) * 100) : 0;
+        const qualRate = attended ? Math.round((qualCnt / attended) * 100) : 0;
+
+        const lvCounts = [0, 0, 0, 0, 0, 0, 0, 0]; // VIII..I
+        pcts.forEach(p => {
+            const li = getLevelIndex(p);
+            lvCounts[li]++;
+            grandLevels[li]++;
+        });
+
+        grandExpected += expected;
+        grandAttended += attended;
+        grandPass += passCnt;
+        grandQual += qualCnt;
+        grandPctSum += pcts.reduce((a, b) => a + b, 0);
+
+        // I -> VIII дарааллаар харуулахын тулд reverse() хийнэ
+        const lvAsc = [...lvCounts].reverse();
+        lastStandardRows.push({
+            no: idx + 1, title: exam.title, className: cn,
+            expected, attended, passRate, qualRate, avgPct, lvAsc
+        });
+
+        return `
+            <tr>
+                <td class="p-2 border-r text-center font-bold text-gray-500">${idx + 1}</td>
+                <td class="p-2 border-r font-semibold">${exam.title}</td>
+                <td class="p-2 border-r text-center font-black">${cn}</td>
+                <td class="p-2 border-r text-center">${expected}</td>
+                <td class="p-2 border-r text-center font-bold">${attended}</td>
+                <td class="p-2 border-r text-center font-bold">${passRate}%</td>
+                <td class="p-2 border-r text-center font-bold">${qualRate}%</td>
+                <td class="p-2 border-r text-center font-bold text-indigo-700">${avgPct}%</td>
+                ${lvAsc.map(cnt => `<td class="p-1.5 text-center">${cnt}</td>`).join('')}
+            </tr>
+        `;
+    }).join('');
+
+    const gPass = grandAttended ? Math.round((grandPass / grandAttended) * 100) : 0;
+    const gQual = grandAttended ? Math.round((grandQual / grandAttended) * 100) : 0;
+    const gAvg  = grandAttended ? Math.round(grandPctSum / grandAttended) : 0;
+    const gLvAsc = [...grandLevels].reverse();
+
+    stdTb.innerHTML += `
+        <tr class="bg-gray-50 font-black">
+            <td class="p-2 border-r text-center" colspan="3">Нийт</td>
+            <td class="p-2 border-r text-center">${grandExpected}</td>
+            <td class="p-2 border-r text-center">${grandAttended}</td>
+            <td class="p-2 border-r text-center">${gPass}%</td>
+            <td class="p-2 border-r text-center">${gQual}%</td>
+            <td class="p-2 border-r text-center text-indigo-700">${gAvg}%</td>
+            ${gLvAsc.map(cnt => `<td class="p-1.5 text-center">${cnt}</td>`).join('')}
+        </tr>
+    `;
+}
+
+function exportStandardExcel() {
+    if (!lastStandardRows.length) return showToast('Экспортлох өгөгдөл алга', false);
+    let csv = '\uFEFF№,Хичээл / Шалгалт,Анги,Хамрагдах,Хамрагдсан,Амжилт (%),Чанар (%),Гүйцэтгэл (%),I,II,III,IV,V,VI,VII,VIII\n';
+    lastStandardRows.forEach(r => {
+        csv += `${r.no},"${r.title}","${r.className}",${r.expected},${r.attended},${r.passRate},${r.qualRate},${r.avgPct},${r.lvAsc.join(',')}\n`;
+    });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    a.download = 'GTIS_Standart_Bielelt.csv';
+    a.click();
+}
+
+// renderAnalytics дуудах бүрт 2 хүснэгтээ автоматаар шинэчилж байх
+const _origRenderAnalyticsForLevels = renderAnalytics;
+renderAnalytics = function() {
+    _origRenderAnalyticsForLevels();
+    renderLevelsAndStandardTables();
+};
 
 </script>
     <!-- END SECTION 12 -->
