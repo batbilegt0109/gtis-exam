@@ -2124,7 +2124,7 @@ html.dark-mode .bg-indigo-50 {
             // Асуулт тус бүрийн гүйцэтгэл (I, II, III)
             const qStats = (exam.questions || []).map((q, idx) => {
                 let sumRatio = 0;
-                const label = q.part === 2 ? (q.label || `2.${idx + 1}`) : q.part === 3 ? (q.label || `З${idx + 1}`) : `#${idx + 1}`;
+                const label = q.part === 2 ? (q.label || `2.${idx + 1}`) : q.part === 3 ? (q.label || `З${idx + 1}`) : `${idx + 1}`;
                 rows.forEach(s => {
                     const ans = s.answers?.[q.id];
                     if ((q.part || 1) === 1) {
@@ -2146,8 +2146,9 @@ html.dark-mode .bg-indigo-50 {
             });
 
             if (qStats.length) {
-                const sorted = [...qStats].sort((a, b) => b.pct - a.pct);
-                document.getElementById('an-best-q').textContent = `${sorted[0].label} (${sorted[0].pct}% зөв)`;
+                const maxPct = Math.max(...qStats.map(x => x.pct));
+                const bests = qStats.filter(x => x.pct === maxPct).map(x => `${x.label} (${x.pct}%)`);
+                document.getElementById('an-best-q').textContent = bests.join(', ');
                 const weaks = qStats.filter(x => x.pct < 50).map(x => `${x.label} (${x.pct}%)`);
                 document.getElementById('an-weak-q').textContent = weaks.length ? weaks.join(', ') : '50%-аас доош алдсан асуулт алга';
             }
