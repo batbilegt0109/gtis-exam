@@ -721,16 +721,15 @@ html.dark-mode .bg-indigo-50 {
                         <button type="button" onclick="loadAnalyticsData()" class="px-3 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl">
                             <i class="fa-solid fa-rotate mr-1"></i> Шинэчлэх
                         </button>
-                        <button type="button" onclick="exportAnalyticsCSV()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
-                            <button type="button" onclick="exportAnalyticsWord()" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl">
-                            <i class="fa-solid fa-file-word mr-1"></i> Word
-                        </button>
-                        <button type="button" onclick="exportAnalyticsSlides()" class="px-3 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl">
-                            <i class="fa-solid fa-file-powerpoint mr-1"></i> PowerPoint
-                        </button>
-<i class="fa-solid fa-file-excel mr-1"></i> Excel / CSV
-
-                        </button>
+                       <button type="button" onclick="exportAnalyticsWord()" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl">
+    <i class="fa-solid fa-file-word mr-1"></i> Word
+</button>
+<button type="button" onclick="exportAnalyticsSlides()" class="px-3 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl">
+    <i class="fa-solid fa-file-powerpoint mr-1"></i> PowerPoint
+</button>
+<button type="button" onclick="exportAnalyticsCSV()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl">
+    <i class="fa-solid fa-file-excel mr-1"></i> Excel / CSV
+</button>
                         <button type="button" onclick="window.print()" class="px-3 py-2 bg-gray-800 hover:bg-black text-white rounded-xl">
                             <i class="fa-solid fa-print mr-1"></i> Хэвлэх
                         </button>
@@ -5092,7 +5091,7 @@ function applyAnalysisPrivacyMask() {
 // "Үр дүнгийн шинжилгээ" таб руу ороход эсвэл дүн ачаалагдахад автоматаар чекбокс + код/нэр салгалт хийнэ
 const _analysisObserver = new MutationObserver(() => {
     // 1. "Шинэчлэх" товчны хажууд "Нэр нуух (зөвхөн кодоор)" чекбокс нэмэх
-    const refreshBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Шинэчлэх') && b.closest('#tab-analysis, [id*="analysis"]'));
+    const refreshBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Шинэчлэх') && b.closest('#tab-analytics, [id*="analysis"]'));
     if (refreshBtn && !document.getElementById('toggle-hide-names-analysis')) {
         const lbl = document.createElement('label');
         lbl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold cursor-pointer mr-2';
@@ -5114,6 +5113,57 @@ const _analysisObserver = new MutationObserver(() => {
     applyAnalysisPrivacyMask();
 });
 _analysisObserver.observe(document.body, { childList: true, subtree: true });
+
+// ==================== НЭГДСЭН ЗАСВАР: ANALYTICS ЧЕКБОКС + АНГИЙН ДАРААЛАЛ ====================
+const _finalAnalysisObserver = new MutationObserver(() => {
+    const refreshBtn = Array.from(document.querySelectorAll('#tab-analytics button')).find(b => b.textContent.includes('Шинэчлэх'));
+    if (refreshBtn && !document.getElementById('toggle-hide-names-analysis')) {
+        const lbl = document.createElement('label');
+        lbl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold cursor-pointer';
+        lbl.innerHTML = `<input type="checkbox" id="toggle-hide-names-analysis" onchange="applyAnalysisPrivacyMask()" class="w-3.5 h-3.5 accent-amber-600"> Нэр нуух (зөвхөн кодоор)`;
+        refreshBtn.parentElement.insertBefore(lbl, refreshBtn);
+    }
+
+    document.querySelectorAll('#an-table-body tr').forEach(tr => {
+        const td = tr.children[2];
+        if (!td || td.dataset.privacyWrapped) return;
+        const raw = td.textContent.trim();
+        const m = raw.match(/^([A-Za-z0-9\-_]{3,})\s+(.+)$/);
+        if (m && /\d/.test(m[1])) {
+            td.innerHTML = `<span class="font-mono text-[11px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded mr-1.5">${m[1]}</span><span class="analysis-stu-name">${m[2]}</span>`;
+            td.dataset.privacyWrapped = '1';
+        }
+    });
+    if (typeof applyAnalysisPrivacyMask === 'function') applyAnalysisPrivacyMask();
+});
+_finalAnalysisObserver.observe(document.body, { childList: true, subtree: true });
+
+// Ангиудыг тоо болон үсгээр эрэмбэлж, жижиг үсгээр харуулах
+const _finalLoadClasses = loadClassesFromCloud;
+loadClassesFromCloud = async function() {
+    await _finalLoadClasses();
+    if (typeof sortClassesByOrder === 'function') myClasses = sortClassesByOrder(myClasses);
+    const list = document.getElementById('classes-list');
+    if (!list || !myClasses.length) return;
+    list.innerHTML = myClasses.map(c => {
+        const stus = (c.students || []).sort((a, b) => a.roll_number - b.roll_number);
+        return `
+            <div class="p-3.5 bg-gray-50 border rounded-xl">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="font-bold text-gray-900">${(c.name || '').toLowerCase()} (${stus.length} сурагч)</span>
+                    <button onclick="deleteClassCloud('${c.id}')" class="text-red-500 text-[11px] font-bold">Устгах</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    ${stus.map(s => {
+                        const p = s.student_code ? { code: s.student_code, name: s.full_name } : parseCodeAndName(s.full_name);
+                        const codeBadge = p.code ? `<span class="font-mono font-bold text-indigo-700 mr-1">${p.code}</span>` : '';
+                        return `<span class="px-2 py-0.5 bg-white border rounded-md text-[11px]">${codeBadge}${p.name}</span>`;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    }).join('');
+};
 
 </script>
     <!-- END SECTION 12 -->
