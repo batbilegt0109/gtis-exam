@@ -3803,16 +3803,17 @@ startStudentExam = async function() {
     const id = getActiveStudentIdentity();
     if (!id.cls || !id.name) return showToast('Анги болон нэрээ сонгоно уу', false);
 
-    // Зочин биш бол аль хэдийн өгсөн эсэхийг Supabase-ээс дахин шалгах
+    // Зочин биш бол аль хэдийн өгсөн эсэх болон "Дахин өгөх" эрхийг шалгах
     if (!id.isGuest && activeStudentExam) {
         const { data: dup } = await sb
             .from('submissions')
-            .select('id')
+            .select('id, answers, created_at')
             .eq('exam_id', activeStudentExam.id)
             .eq('student_class', id.cls)
             .eq('student_name', id.name)
+            .order('created_at', { ascending: false })
             .limit(1);
-        if (dup && dup.length > 0) {
+        if (dup && dup.length > 0 && !(dup[0].answers && dup[0].answers._allow_retake)) {
             return showToast('Энэ нэрээр шалгалт аль хэдийн илгээгдсэн байна!', false);
         }
     }
@@ -4783,8 +4784,13 @@ _finalAnalysisObserver.observe(document.body, { childList: true, subtree: true }
     async function unlockRetakeStudents() {
         try {
             const params = new URLSearchParams(window.location.search);
-            const examId = params.get('exam') || params.get('id');
-            if (!examId || typeof sb === 'undefined') return;
+            const examCode = params.get('exam') || params.get('id');
+            if (!examCode || typeof sb === 'undefined') return;
+
+            let examId = examCode;
+            if (typeof activeStudentExam !== 'undefined' && activeStudentExam?.id) {
+                examId = activeStudentExam.id;
+            }
 
             const { data: subs } = await sb
                 .from('submissions')
