@@ -22,7 +22,62 @@
             .print-only { display: block !important; }
             .print-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
         }
-    </style>
+    
+/* ==================== ШӨНИЙН ГОРИМ (DARK MODE) ==================== */
+html.dark-mode body {
+    background-color: #0f172a !important;
+    color: #e2e8f0 !important;
+}
+html.dark-mode .bg-white {
+    background-color: #1e293b !important;
+    color: #e2e8f0 !important;
+}
+html.dark-mode .bg-gray-50,
+html.dark-mode .bg-gray-100,
+html.dark-mode .bg-slate-50 {
+    background-color: #0f172a !important;
+    color: #e2e8f0 !important;
+}
+html.dark-mode .text-gray-900,
+html.dark-mode .text-gray-800,
+html.dark-mode .text-gray-700 {
+    color: #f1f5f9 !important;
+}
+html.dark-mode .text-gray-600,
+html.dark-mode .text-gray-500 {
+    color: #94a3b8 !important;
+}
+html.dark-mode .border,
+html.dark-mode .border-gray-200,
+html.dark-mode .border-gray-300,
+html.dark-mode .border-gray-100,
+html.dark-mode .divide-y > :not([hidden]) ~ :not([hidden]) {
+    border-color: #334155 !important;
+}
+html.dark-mode input,
+html.dark-mode select,
+html.dark-mode textarea {
+    background-color: #0f172a !important;
+    color: #f1f5f9 !important;
+    border-color: #475569 !important;
+}
+html.dark-mode thead,
+html.dark-mode .bg-emerald-50,
+html.dark-mode .bg-indigo-50 {
+    background-color: #1e293b !important;
+    color: #e2e8f0 !important;
+}
+/* Хэвлэх үед (OMR, шалгалтын цаас) заавал цагаан дэвсгэртэй байна */
+@media print {
+    html.dark-mode body,
+    html.dark-mode .bg-white,
+    html.dark-mode .bg-gray-50 {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+    }
+}
+
+</style>
     <!-- END SECTION 01 -->
 </head>
 <body class="min-h-screen text-gray-800 flex flex-col">
@@ -3989,6 +4044,77 @@ loadVocabLive = async function() {
         `;
     }).join('');
 };
+
+// ==================== ХҮҮХЭД БҮРТ АСУУЛТ БА ХАРИУЛТЫН ДАРААЛЛЫГ ХОЛИХ ====================
+function shuffleItems(arr) {
+    const copy = [...arr];
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+}
+
+const _origStartForShuffle = startStudentExam;
+startStudentExam = function() {
+    _origStartForShuffle();
+    const box = document.getElementById('stu-questions-container');
+    if (!box) return;
+
+    // 1. Асуултын картуудыг санамсаргүйгээр хольж дахин дугаарлах
+    const cards = shuffleItems(Array.from(box.children));
+    box.innerHTML = '';
+    cards.forEach((card, idx) => {
+        const titleEl = card.querySelector('.font-bold');
+        if (titleEl) {
+            titleEl.textContent = titleEl.textContent.replace(/^\d+\.\s*/, `${idx + 1}. `);
+        }
+
+        // 2. Хэрэв 4 сонголттой бол A/B/C/D хариултын байрыг хольж үсгийг нь шинэчлэх
+        const optsWrap = card.querySelector('.space-y-2');
+        if (optsWrap) {
+            const opts = shuffleItems(Array.from(optsWrap.children));
+            optsWrap.innerHTML = '';
+            opts.forEach((lbl, oi) => {
+                const strongEl = lbl.querySelector('strong');
+                if (strongEl) strongEl.textContent = `${String.fromCharCode(65 + oi)}.`;
+                optsWrap.appendChild(lbl);
+            });
+        }
+        box.appendChild(card);
+    });
+};
+
+// ==================== ШӨНИЙН ГОРИМ ТОВЧ & ХАДГАЛАЛТ ====================
+function applyDarkMode(isDark) {
+    document.documentElement.classList.toggle('dark-mode', isDark);
+    const btn = document.getElementById('dark-mode-toggle-btn');
+    if (btn) {
+        btn.innerHTML = isDark
+            ? '<i class="fa-solid fa-sun text-amber-400"></i>'
+            : '<i class="fa-solid fa-moon text-indigo-300"></i>';
+        btn.title = isDark ? 'Өдрийн горим руу шилжих' : 'Шөнийн горим руу шилжих';
+    }
+}
+
+function toggleDarkMode() {
+    const next = !document.documentElement.classList.contains('dark-mode');
+    localStorage.setItem('gtis_dark_mode', next ? '1' : '0');
+    applyDarkMode(next);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Баруун доод буланд хөвөгч 🌙 / ☀️ товч автоматаар үүсгэнэ (хэвлэхэд гарахгүй)
+    const btn = document.createElement('button');
+    btn.id = 'dark-mode-toggle-btn';
+    btn.type = 'button';
+    btn.onclick = toggleDarkMode;
+    btn.className = 'no-print fixed bottom-5 left-5 z-50 w-11 h-11 rounded-full bg-indigo-900 hover:bg-indigo-800 border border-indigo-700 shadow-lg flex items-center justify-center text-base transition';
+    document.body.appendChild(btn);
+
+    const saved = localStorage.getItem('gtis_dark_mode') === '1';
+    applyDarkMode(saved);
+});
 
 </script>
     <!-- END SECTION 12 -->
