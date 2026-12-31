@@ -3927,7 +3927,7 @@ function onStudentClassChange() {
     nameSel.innerHTML = `<option value="">-- Нэрээ сонгоно уу --</option>` + stus.map(s => {
         const key = `${normalizeClassName(cls.name)}::${s.full_name.trim().toLowerCase()}`;
         const done = stuSubmittedKeys.has(key);
-        return `<option value="${s.full_name}">${String(s.roll_number || '').padStart(2, '0')} ${s.full_name}${done ? ' (Өмнө өгсөн)' : ''}</option>`;${done ? ' (Өгсөн ✓)' : ''}</option>`;
+        return `<option value="${s.full_name}" ${done ? 'disabled' : ''}>${String(s.roll_number || '').padStart(2, '0')} ${s.full_name}${done ? ' (Өгсөн ✓)' : ''}</option>`;
     }).join('');
     nameWrap.classList.remove('hidden');
 }
