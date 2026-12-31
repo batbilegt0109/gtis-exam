@@ -4820,6 +4820,75 @@ printOmrSheet = function() {
     _origPrintOmrLockToExam();
 };
 
+// ==================== EXCEL-ЭЭС 2 БАГАНА (КОД + НЭР) ХУУЛЖ АНГИ ХАДГАЛАХ ====================
+saveClassToCloud = async function() {
+    const rawName = document.getElementById('cls-name-input').value.trim();
+    const name = normalizeClassName(rawName);
+    const lines = document.getElementById('cls-students-input').value
+        .split('\n')
+        .map(x => x.trim())
+        .filter(Boolean);
+
+    if (!name || !lines.length) {
+        return showToast('Ангийн нэр болон сурагчдын нэрсийг оруулна уу', false);
+    }
+
+    try {
+        const { data: cls, error } = await sb
+            .from('classes')
+            .insert({ teacher_id: currentUser.id, name })
+            .select()
+            .single();
+        if (error) return showToast('Анги хадгалах алдаа: ' + error.message, false);
+
+        const rows = lines.map((line, i) => {
+            // Excel-ээс хуулахад дунд нь Tab (\t) ордог. Мөн таслал, цэгтэй таслал эсвэл зайг танина
+            const parts = line.split(/\t|;|,/);
+            let roll = i + 1;
+            let full_name = line;
+
+            if (parts.length >= 2) {
+                const c0 = parts[0].trim();
+                const c1 = parts.slice(1).join(' ').trim();
+                // 1-р баганад тоо байвал (жнь: 101 \t Б. Болд)
+                if (/^\d+$/.test(c0) && c1) {
+                    roll = parseInt(c0, 10);
+                    full_name = c1;
+                }
+                // 2-р баганад тоо байвал (жнь: Б. Болд \t 101)
+                else if (/^\d+$/.test(c1) && c0) {
+                    roll = parseInt(c1, 10);
+                    full_name = c0;
+                }
+            } else {
+                // "01 Азжаргал" эсвэл "105 Б. Болд" гэж зайгаар бичсэн бол
+                const m = line.match(/^(\d{1,5})\s+(.+)$/);
+                if (m) {
+                    roll = parseInt(m[1], 10);
+                    full_name = m[2].trim();
+                }
+            }
+
+            return {
+                class_id: cls.id,
+                teacher_id: currentUser.id,
+                roll_number: roll,
+                full_name
+            };
+        });
+
+        const { error: stuErr } = await sb.from('students').insert(rows);
+        if (stuErr) return showToast('Сурагч хадгалах алдаа: ' + stuErr.message, false);
+
+        document.getElementById('cls-name-input').value = '';
+        document.getElementById('cls-students-input').value = '';
+        showToast(`${name} анги (${rows.length} сурагч) кодтойгоо үүлэнд хадгалагдлаа!`);
+        await loadClassesFromCloud();
+    } catch (e) {
+        showToast('Алдаа: ' + e.message, false);
+    }
+};
+
 </script>
     <!-- END SECTION 12 -->
     
