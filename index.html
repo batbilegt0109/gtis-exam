@@ -1521,26 +1521,66 @@ html.dark-mode .bg-indigo-50 {
             }, 0) || 1;
         }
 
-        // ---- CLASSES & STUDENTS (SUPABASE CLOUD) ----
+        // ---- CLASSES & STUDENTS (SUPABASE CLOUD - ЦЭВЭРЛЭСЭН НЭГДСЭН ХУВИЛБАР) ----
+        function sortClassesByOrder(list) {
+            return [...(list || [])].sort((a, b) => {
+                const nameA = typeof a === 'string' ? a : (a?.name || '');
+                const nameB = typeof b === 'string' ? b : (b?.name || '');
+                const nA = normalizeClassName(nameA);
+                const nB = normalizeClassName(nameB);
+                const mA = nA.match(/^(\d{1,2})\s*(.*)$/);
+                const mB = nB.match(/^(\d{1,2})\s*(.*)$/);
+                const gA = mA ? parseInt(mA[1], 10) : 999;
+                const gB = mB ? parseInt(mB[1], 10) : 999;
+                if (gA !== gB) return gA - gB;
+                return (mA ? mA[2] : nA).localeCompare(mB ? mB[2] : nB, 'mn');
+            });
+        }
+
+        function parseCodeAndName(text) {
+            const t = (text || '').trim();
+            const parts = t.split(/\t|;|,/);
+            if (parts.length >= 2) {
+                const c0 = parts[0].trim();
+                const c1 = parts.slice(1).join(' ').trim();
+                if (/[A-Za-z0-9]/.test(c0) && /\d/.test(c0) && c1) return { code: c0, name: c1 };
+                if (/[A-Za-z0-9]/.test(c1) && /\d/.test(c1) && c0) return { code: c1, name: c0 };
+            }
+            const m = t.match(/^([A-Za-z0-9\-_]{3,})\s+(.+)$/);
+            if (m && /\d/.test(m[1])) return { code: m[1].trim(), name: m[2].trim() };
+            return { code: '', name: t };
+        }
+
         async function loadClassesFromCloud() {
-            const { data: classes, error } = await sb.from('classes').select('*, students(*)').eq('teacher_id', currentUser.id);
+            const { data: classes, error } = await sb
+                .from('classes')
+                .select('*, students(*)')
+                .eq('teacher_id', currentUser.id);
             if (error) { console.warn(error); return; }
-            myClasses = classes || [];
+
+            myClasses = sortClassesByOrder(classes || []);
             const list = document.getElementById('classes-list');
+            if (!list) return;
+
             if (!myClasses.length) {
                 list.innerHTML = `<div class="text-gray-400 py-6 text-center">Одоогоор анги алга. Зүүн талын маягтаар ангиа үүсгээрэй.</div>`;
                 return;
             }
+
             list.innerHTML = myClasses.map(c => {
-                const stus = (c.students || []).sort((a, b) => a.roll_number - b.roll_number);
+                const stus = (c.students || []).sort((a, b) => (a.roll_number || 0) - (b.roll_number || 0));
                 return `
                     <div class="p-3.5 bg-gray-50 border rounded-xl">
                         <div class="flex justify-between items-center mb-2">
-                            <span class="font-bold text-gray-900">${c.name} (${stus.length} сурагч)</span>
+                            <span class="font-bold text-gray-900">${(c.name || '').toLowerCase()} (${stus.length} сурагч)</span>
                             <button onclick="deleteClassCloud('${c.id}')" class="text-red-500 text-[11px] font-bold">Устгах</button>
                         </div>
                         <div class="flex flex-wrap gap-1.5">
-                            ${stus.map(s => `<span class="px-2 py-0.5 bg-white border rounded-md text-[11px]">${String(s.roll_number).padStart(2,'0')} ${s.full_name}</span>`).join('')}
+                            ${stus.map(s => {
+                                const p = s.student_code ? { code: s.student_code, name: s.full_name } : parseCodeAndName(s.full_name);
+                                const codeBadge = p.code ? `<span class="font-mono font-bold text-indigo-700 mr-1">${p.code}</span>` : '';
+                                return `<span class="px-2 py-0.5 bg-white border rounded-md text-[11px]">${codeBadge}${p.name}</span>`;
+                            }).join('')}
                         </div>
                     </div>
                 `;
@@ -1548,22 +1588,40 @@ html.dark-mode .bg-indigo-50 {
         }
 
         async function saveClassToCloud() {
-            const rawName = document.getElementById('cls-name-input').value.trim();
-            const name = normalizeClassName(rawName);
-            const lines = document.getElementById('cls-students-input').value.split('\n').map(x => x.trim()).filter(Boolean);
-            if (!name || !lines.length) return showToast('Ангийн нэр болон сурагчдын нэрсийг оруулна уу', false);
+            const rawName = (document.getElementById('cls-name-input')?.value || '').trim();
+            const name = rawName.toLowerCase();
+            const lines = (document.getElementById('cls-students-input')?.value || '')
+                .split('\n').map(x => x.trim()).filter(Boolean);
+
+            if (!name || !lines.length) {
+                return showToast('Ангийн нэр болон сурагчдын жагсаалтаа оруулна уу', false);
+            }
 
             try {
-                const { data: cls, error } = await sb.from('classes').insert({ teacher_id: currentUser.id, name }).select().single();
+                const { data: cls, error } = await sb
+                    .from('classes')
+                    .insert({ teacher_id: currentUser.id, name })
+                    .select()
+                    .single();
                 if (error) return showToast('Анги хадгалах алдаа: ' + error.message, false);
 
-                const rows = lines.map((full_name, i) => ({ class_id: cls.id, teacher_id: currentUser.id, roll_number: i + 1, full_name }));
+                const rows = lines.map((line, i) => {
+                    const parsed = parseCodeAndName(line);
+                    return {
+                        class_id: cls.id,
+                        teacher_id: currentUser.id,
+                        roll_number: i + 1,
+                        student_code: parsed.code || String(i + 1).padStart(2, '0'),
+                        full_name: parsed.name
+                    };
+                });
+
                 const { error: stuErr } = await sb.from('students').insert(rows);
                 if (stuErr) return showToast('Сурагч хадгалах алдаа: ' + stuErr.message, false);
 
                 document.getElementById('cls-name-input').value = '';
                 document.getElementById('cls-students-input').value = '';
-                showToast(`${name} анги (${lines.length} сурагч) үүлэнд хадгалагдлаа!`);
+                showToast(`${name} анги (${rows.length} сурагч) кодтойгоо тусдаа хадгалагдлаа!`);
                 await loadClassesFromCloud();
             } catch (e) {
                 showToast('Алдаа: ' + e.message, false);
@@ -4831,196 +4889,9 @@ printOmrSheet = function() {
     _origPrintOmrLockToExam();
 };
 
-// ==================== EXCEL-ЭЭС 2 БАГАНА (КОД + НЭР) ХУУЛЖ АНГИ ХАДГАЛАХ ====================
-saveClassToCloud = async function() {
-    const rawName = document.getElementById('cls-name-input').value.trim();
-    const name = normalizeClassName(rawName);
-    const lines = document.getElementById('cls-students-input').value
-        .split('\n')
-        .map(x => x.trim())
-        .filter(Boolean);
-
-    if (!name || !lines.length) {
-        return showToast('Ангийн нэр болон сурагчдын нэрсийг оруулна уу', false);
-    }
-
-    try {
-        const { data: cls, error } = await sb
-            .from('classes')
-            .insert({ teacher_id: currentUser.id, name })
-            .select()
-            .single();
-        if (error) return showToast('Анги хадгалах алдаа: ' + error.message, false);
-
-        const rows = lines.map((line, i) => {
-            // Excel-ээс хуулахад дунд нь Tab (\t) ордог. Мөн таслал, цэгтэй таслал эсвэл зайг танина
-            const parts = line.split(/\t|;|,/);
-            let roll = i + 1;
-            let full_name = line;
-
-            if (parts.length >= 2) {
-                const c0 = parts[0].trim();
-                const c1 = parts.slice(1).join(' ').trim();
-                // 1-р баганад тоо байвал (жнь: 101 \t Б. Болд)
-                if (/^\d+$/.test(c0) && c1) {
-                    roll = parseInt(c0, 10);
-                    full_name = c1;
-                }
-                // 2-р баганад тоо байвал (жнь: Б. Болд \t 101)
-                else if (/^\d+$/.test(c1) && c0) {
-                    roll = parseInt(c1, 10);
-                    full_name = c0;
-                }
-            } else {
-                // "01 Азжаргал" эсвэл "105 Б. Болд" гэж зайгаар бичсэн бол
-                const m = line.match(/^(\d{1,5})\s+(.+)$/);
-                if (m) {
-                    roll = parseInt(m[1], 10);
-                    full_name = m[2].trim();
-                }
-            }
-
-            return {
-                class_id: cls.id,
-                teacher_id: currentUser.id,
-                roll_number: roll,
-                full_name
-            };
-        });
-
-        const { error: stuErr } = await sb.from('students').insert(rows);
-        if (stuErr) return showToast('Сурагч хадгалах алдаа: ' + stuErr.message, false);
-
-        document.getElementById('cls-name-input').value = '';
-        document.getElementById('cls-students-input').value = '';
-        showToast(`${name} анги (${rows.length} сурагч) кодтойгоо үүлэнд хадгалагдлаа!`);
-        await loadClassesFromCloud();
-    } catch (e) {
-        showToast('Алдаа: ' + e.message, false);
-    }
-};
-
-// ==================== АНГИУДЫГ ДАРААЛЛААР ЭРЭМБЭЛЭХ + БИЧСЭН ҮСГЭЭР НЬ ХАДГАЛАХ ====================
-
-// 1. Ангийн нэрсийг тоо (6, 7, 10...) болон бүлгийн үсгээр зөв дараалалд оруулах
-function sortClassesByOrder(list) {
-    return [...(list || [])].sort((a, b) => {
-        const nameA = typeof a === 'string' ? a : (a?.name || '');
-        const nameB = typeof b === 'string' ? b : (b?.name || '');
-        const nA = normalizeClassName(nameA);
-        const nB = normalizeClassName(nameB);
-        const mA = nA.match(/^(\d{1,2})\s*(.*)$/);
-        const mB = nB.match(/^(\d{1,2})\s*(.*)$/);
-        const gA = mA ? parseInt(mA[1], 10) : 999;
-        const gB = mB ? parseInt(mB[1], 10) : 999;
-        if (gA !== gB) return gA - gB;
-        return (mA ? mA[2] : nA).localeCompare(mB ? mB[2] : nB, 'mn');
-    });
-}
-
-// 2. Анги хадгалахдаа латин/кирилл аль бичсэнээр нь ХАДГАЛНА (зөвхөн жижиг үсгийг томруулна)
-const _origSaveClassForRaw = saveClassToCloud;
-saveClassToCloud = async function() {
-    const inp = document.getElementById('cls-name-input');
-    const raw = (inp?.value || '').trim().toUpperCase();
-    if (!raw) return showToast('Ангийн нэрээ оруулна уу', false);
-
-    // Түр зуур normalizeClassName-ийг хөрвүүлэхгүйгээр томруулах болгоод хадгална
-    const origNorm = normalizeClassName;
-   window.normalizeClassName = (v) => (v || '').trim().toLowerCase();
-    try {
-        await _origSaveClassForRaw();
-    } finally {
-        window.normalizeClassName = origNorm;
-    }
-};
 
 
 
-// ==================== ЖИНХЭНЭ ТУСДАА КОД БА НЭР (student_code / full_name) ====================
-
-// 1. Хуучин нийлсэн ("GTIS23030029 Азбилэг") өгөгдөл байсан ч автоматаар салгах туслах
-function parseCodeAndName(text) {
-    const t = (text || '').trim();
-    const parts = t.split(/\t|;|,/);
-    if (parts.length >= 2) {
-        const c0 = parts[0].trim();
-        const c1 = parts.slice(1).join(' ').trim();
-        if (/[A-Za-z0-9]/.test(c0) && /\d/.test(c0) && c1) return { code: c0, name: c1 };
-        if (/[A-Za-z0-9]/.test(c1) && /\d/.test(c1) && c0) return { code: c1, name: c0 };
-    }
-    const m = t.match(/^([A-Za-z0-9\-_]{3,})\s+(.+)$/);
-    if (m && /\d/.test(m[1])) return { code: m[1].trim(), name: m[2].trim() };
-    return { code: '', name: t };
-}
-
-// 2. Анги хадгалахдаа student_code болон full_name-ийг ТУСДАА баганад хадгалах
-saveClassToCloud = async function() {
-    const rawName = (document.getElementById('cls-name-input')?.value || '').trim();
-    const name = rawName.toLowerCase(); // Жижиг үсгээр хадгална
-    const lines = (document.getElementById('cls-students-input')?.value || '')
-        .split('\n').map(x => x.trim()).filter(Boolean);
-
-    if (!name || !lines.length) {
-        return showToast('Ангийн нэр болон сурагчдын жагсаалтаа оруулна уу', false);
-    }
-
-    try {
-        const { data: cls, error } = await sb
-            .from('classes')
-            .insert({ teacher_id: currentUser.id, name })
-            .select()
-            .single();
-        if (error) return showToast('Анги хадгалах алдаа: ' + error.message, false);
-
-        const rows = lines.map((line, i) => {
-            const parsed = parseCodeAndName(line);
-            return {
-                class_id: cls.id,
-                teacher_id: currentUser.id,
-                roll_number: i + 1,
-                student_code: parsed.code || String(i + 1).padStart(2, '0'),
-                full_name: parsed.name
-            };
-        });
-
-        const { error: stuErr } = await sb.from('students').insert(rows);
-        if (stuErr) return showToast('Сурагч хадгалах алдаа: ' + stuErr.message, false);
-
-        document.getElementById('cls-name-input').value = '';
-        document.getElementById('cls-students-input').value = '';
-        showToast(`${name} анги (${rows.length} сурагч) кодтойгоо тусдаа хадгалагдлаа!`);
-        await loadClassesFromCloud();
-    } catch (e) {
-        showToast('Алдаа: ' + e.message, false);
-    }
-};
-
-// 3. Бүртгэгдсэн ангиуд дээр Код ба Нэрийг тусдаа бейж болгож харуулах
-const _origLoadClassesSeparate = loadClassesFromCloud;
-loadClassesFromCloud = async function() {
-    await _origLoadClassesSeparate();
-    const list = document.getElementById('classes-list');
-    if (!list || !myClasses.length) return;
-    list.innerHTML = myClasses.map(c => {
-        const stus = (c.students || []).sort((a, b) => a.roll_number - b.roll_number);
-        return `
-            <div class="p-3.5 bg-gray-50 border rounded-xl">
-                <div class="flex justify-between items-center mb-2">
-                    <span class="font-bold text-gray-900">${(c.name || '').toLowerCase()} (${stus.length} сурагч)</span>
-                    <button onclick="deleteClassCloud('${c.id}')" class="text-red-500 text-[11px] font-bold">Устгах</button>
-                </div>
-                <div class="flex flex-wrap gap-1.5">
-                    ${stus.map(s => {
-                        const p = s.student_code ? { code: s.student_code, name: s.full_name } : parseCodeAndName(s.full_name);
-                        const codeBadge = p.code ? `<span class="font-mono font-bold text-indigo-700 mr-1">${p.code}</span>` : '';
-                        return `<span class="px-2 py-0.5 bg-white border rounded-md text-[11px]">${codeBadge}${p.name}</span>`;
-                    }).join('')}
-                </div>
-            </div>
-        `;
-    }).join('');
-};
 
 // 4. Live самбар дээр "student_code" болон "student_name"-ийг тусад нь харуулж, "Нэр нуух" чекбоксыг ажиллуулах
 const _origLoadLiveSeparate = loadVocabLive;
@@ -5149,32 +5020,7 @@ const _finalAnalysisObserver = new MutationObserver(() => {
 });
 _finalAnalysisObserver.observe(document.body, { childList: true, subtree: true });
 
-// Ангиудыг тоо болон үсгээр эрэмбэлж, жижиг үсгээр харуулах
-const _finalLoadClasses = loadClassesFromCloud;
-loadClassesFromCloud = async function() {
-    await _finalLoadClasses();
-    if (typeof sortClassesByOrder === 'function') myClasses = sortClassesByOrder(myClasses);
-    const list = document.getElementById('classes-list');
-    if (!list || !myClasses.length) return;
-    list.innerHTML = myClasses.map(c => {
-        const stus = (c.students || []).sort((a, b) => a.roll_number - b.roll_number);
-        return `
-            <div class="p-3.5 bg-gray-50 border rounded-xl">
-                <div class="flex justify-between items-center mb-2">
-                    <span class="font-bold text-gray-900">${(c.name || '').toLowerCase()} (${stus.length} сурагч)</span>
-                    <button onclick="deleteClassCloud('${c.id}')" class="text-red-500 text-[11px] font-bold">Устгах</button>
-                </div>
-                <div class="flex flex-wrap gap-1.5">
-                    ${stus.map(s => {
-                        const p = s.student_code ? { code: s.student_code, name: s.full_name } : parseCodeAndName(s.full_name);
-                        const codeBadge = p.code ? `<span class="font-mono font-bold text-indigo-700 mr-1">${p.code}</span>` : '';
-                        return `<span class="px-2 py-0.5 bg-white border rounded-md text-[11px]">${codeBadge}${p.name}</span>`;
-                    }).join('')}
-                </div>
-            </div>
-        `;
-    }).join('');
-};
+
 
 // ==================== АВТОМАТ ХОЛБОГЧ: OMR + LIVE САМБАР ====================
 (function() {
