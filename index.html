@@ -5023,7 +5023,7 @@ loadVocabLive = async function() {
     if (stats && !document.getElementById('toggle-hide-names')) {
         const lbl = document.createElement('label');
         lbl.className = 'inline-flex items-center gap-1.5 ml-3 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold cursor-pointer';
-        lbl.innerHTML = `<input type="checkbox" id="toggle-hide-names" onchange="applyLivePrivacyMask()" class="w-3.5 h-3.5 accent-amber-600"> Нэр нуух (зөвхөн кодоор)`;
+        lbl.innerHTML = `<input type="checkbox" id="toggle-hide-names" onchange="applyLivePrivacyMask()" class="w-3.5 h-3.5 accent-amber-600"> Нэр нуух`;
         stats.insertAdjacentElement('afterend', lbl);
     }
 
@@ -5081,7 +5081,7 @@ const _cleanGridObserver = new MutationObserver(() => {
 });
 _cleanGridObserver.observe(document.body, { childList: true, subtree: true });
 
-// ==================== ҮР ДҮНГИЙН ШИНЖИЛГЭЭ ДЭЭР "НЭР НУУХ (ЗӨВХӨН КОДООР)" НЭМЭХ ====================
+// ==================== ҮР ДҮНГИЙН ШИНЖИЛГЭЭ ДЭЭР "НЭР НУУХ" НЭМЭХ ====================
 function applyAnalysisPrivacyMask() {
     const hide = !!document.getElementById('toggle-hide-names-analysis')?.checked;
     document.querySelectorAll('.analysis-stu-name').forEach(el => {
@@ -5091,12 +5091,12 @@ function applyAnalysisPrivacyMask() {
 
 // "Үр дүнгийн шинжилгээ" таб руу ороход эсвэл дүн ачаалагдахад автоматаар чекбокс + код/нэр салгалт хийнэ
 const _analysisObserver = new MutationObserver(() => {
-    // 1. "Шинэчлэх" товчны хажууд "Нэр нуух (зөвхөн кодоор)" чекбокс нэмэх
+    // 1. "Шинэчлэх" товчны хажууд "Нэр нуух" чекбокс нэмэх
     const refreshBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.includes('Шинэчлэх') && b.closest('#tab-analytics, [id*="analysis"]'));
     if (refreshBtn && !document.getElementById('toggle-hide-names-analysis')) {
         const lbl = document.createElement('label');
         lbl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold cursor-pointer mr-2';
-        lbl.innerHTML = `<input type="checkbox" id="toggle-hide-names-analysis" onchange="applyAnalysisPrivacyMask()" class="w-3.5 h-3.5 accent-amber-600"> Нэр нуух (зөвхөн кодоор)`;
+        lbl.innerHTML = `<input type="checkbox" id="toggle-hide-names-analysis" onchange="applyAnalysisPrivacyMask()" class="w-3.5 h-3.5 accent-amber-600"> Нэр нуух`;
         refreshBtn.parentElement.insertBefore(lbl, refreshBtn);
     }
 
@@ -5121,7 +5121,7 @@ const _finalAnalysisObserver = new MutationObserver(() => {
     if (refreshBtn && !document.getElementById('toggle-hide-names-analysis')) {
         const lbl = document.createElement('label');
         lbl.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold cursor-pointer';
-        lbl.innerHTML = `<input type="checkbox" id="toggle-hide-names-analysis" onchange="applyAnalysisPrivacyMask()" class="w-3.5 h-3.5 accent-amber-600"> Нэр нуух (зөвхөн кодоор)`;
+        lbl.innerHTML = `<input type="checkbox" id="toggle-hide-names-analysis" onchange="applyAnalysisPrivacyMask()" class="w-3.5 h-3.5 accent-amber-600"> Нэр нуух`;
         refreshBtn.parentElement.insertBefore(lbl, refreshBtn);
     }
 
