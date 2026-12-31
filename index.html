@@ -644,47 +644,7 @@ html.dark-mode .bg-indigo-50 {
                             </div>
                         </div>
 
-                        <div id="entry-pane-omr" class="entry-pane hidden bg-white rounded-2xl border border-gray-200 p-6 shadow-sm space-y-4">
-                            <div>
-                                <h2 class="text-base font-black text-gray-900">Зургаас унших (OMR)</h2>
-                                <p class="text-xs text-gray-500 mt-1">Утсаараа хариултын хуудасны зураг дарж эсвэл файлаас оруулна. (4 булангийн хар маркер бүрэн харагдах ёстой.)</p>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                                <div>
-                                    <label class="block font-bold text-gray-600 mb-1">Шалгалт</label>
-                                    <select id="omr-exam-select" onchange="syncOmrSelectors()" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
-                                </div>
-                                <div>
-                                    <label class="block font-bold text-gray-600 mb-1">Анги</label>
-                                    <select id="omr-class-select" onchange="syncOmrStudents()" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
-                                </div>
-                                <div>
-                                    <label class="block font-bold text-gray-600 mb-1">Сурагч</label>
-                                    <select id="omr-student-select" class="w-full p-2.5 border rounded-xl font-bold bg-gray-50"></select>
-                                </div>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-3">
-                                <label class="cursor-pointer px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow">
-                                    <i class="fa-solid fa-camera mr-1"></i> Камераар авах / Зураг сонгох
-                                    <input type="file" id="omr-file-input" accept="image/*" capture="environment" onchange="handleOmrImage(event)" class="hidden">
-                                </label>
-                                <span id="omr-status" class="text-xs font-semibold text-gray-500">Зураг сонгоогүй байна.</span>
-                            </div>
-                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                                <div class="border rounded-xl p-2 bg-gray-50 flex items-center justify-center min-h-[220px]">
-                                    <canvas id="omr-canvas" class="max-w-full max-h-[360px] rounded-lg"></canvas>
-                                </div>
-                                <div class="border rounded-xl p-4 bg-gray-50 space-y-3 text-xs">
-                                    <h3 class="font-bold text-gray-800">Уншсан хариултууд (шалгаад хадгална)</h3>
-                                    <div id="omr-detected-grid" class="grid grid-cols-2 gap-2 max-h-[260px] overflow-y-auto">
-                                        <div class="col-span-2 text-gray-400">Зураг оруулсны дараа энд хариултууд гарч ирнэ.</div>
-                                    </div>
-                                    <button type="button" onclick="saveOmrSubmission()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">
-                                        <i class="fa-solid fa-check mr-1"></i> Supabase руу хадгалах
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
+                        
 
                         <!-- 07.3 Оруулсан сурагчид -->
                         <div id="entry-pane-list" class="entry-pane hidden bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
