@@ -4890,6 +4890,85 @@ saveClassToCloud = async function() {
     }
 };
 
+// ==================== АНГИУДЫГ ДАРААЛЛААР ЭРЭМБЭЛЭХ + БИЧСЭН ҮСГЭЭР НЬ ХАДГАЛАХ ====================
+
+// 1. Ангийн нэрсийг тоо (6, 7, 10...) болон бүлгийн үсгээр зөв дараалалд оруулах
+function sortClassesByOrder(list) {
+    return [...(list || [])].sort((a, b) => {
+        const nameA = typeof a === 'string' ? a : (a?.name || '');
+        const nameB = typeof b === 'string' ? b : (b?.name || '');
+        const nA = normalizeClassName(nameA);
+        const nB = normalizeClassName(nameB);
+        const mA = nA.match(/^(\d{1,2})\s*(.*)$/);
+        const mB = nB.match(/^(\d{1,2})\s*(.*)$/);
+        const gA = mA ? parseInt(mA[1], 10) : 999;
+        const gB = mB ? parseInt(mB[1], 10) : 999;
+        if (gA !== gB) return gA - gB;
+        return (mA ? mA[2] : nA).localeCompare(mB ? mB[2] : nB, 'mn');
+    });
+}
+
+// 2. Анги хадгалахдаа латин/кирилл аль бичсэнээр нь ХАДГАЛНА (зөвхөн жижиг үсгийг томруулна)
+const _origSaveClassForRaw = saveClassToCloud;
+saveClassToCloud = async function() {
+    const inp = document.getElementById('cls-name-input');
+    const raw = (inp?.value || '').trim().toUpperCase();
+    if (!raw) return showToast('Ангийн нэрээ оруулна уу', false);
+
+    // Түр зуур normalizeClassName-ийг хөрвүүлэхгүйгээр томруулах болгоод хадгална
+    const origNorm = normalizeClassName;
+    window.normalizeClassName = (v) => (v || '').trim().toUpperCase();
+    try {
+        await _origSaveClassForRaw();
+    } finally {
+        window.normalizeClassName = origNorm;
+    }
+};
+
+// 3. "Бүртгэгдсэн ангиуд" жагсаалтыг дарааллаар нь харуулах
+const _origLoadClassesForSort = loadClassesFromCloud;
+loadClassesFromCloud = async function() {
+    await _origLoadClassesForSort();
+    myClasses = sortClassesByOrder(myClasses);
+    const list = document.getElementById('classes-list');
+    if (!list || !myClasses.length) return;
+    list.innerHTML = myClasses.map(c => {
+        const stus = (c.students || []).sort((a, b) => a.roll_number - b.roll_number);
+        return `
+            <div class="p-3.5 bg-gray-50 border rounded-xl">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="font-bold text-gray-900">${c.name} (${stus.length} сурагч)</span>
+                    <button onclick="deleteClassCloud('${c.id}')" class="text-red-500 text-[11px] font-bold">Устгах</button>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    ${stus.map(s => `<span class="px-2 py-0.5 bg-white border rounded-md text-[11px]">${String(s.roll_number).padStart(2,'0')} ${s.full_name}</span>`).join('')}
+                </div>
+            </div>
+        `;
+    }).join('');
+};
+
+// 4. "Оролцох ангиуд" (Нэр томъёоны сорил) дээр дарааллаар нь харуулах
+const _origPopulateVqClassesForSort = populateVqClasses;
+populateVqClasses = function() {
+    const box = document.getElementById('vq-classes-box');
+    if (!box) return;
+    box.innerHTML = `
+        <label class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-50 border border-indigo-200 cursor-pointer">
+            <input type="checkbox" id="vq-class-all" value="ALL" checked onchange="toggleAllVqClasses(this)"> Бүх анги
+        </label>
+    `;
+    const list = (typeof myClasses !== 'undefined' && Array.isArray(myClasses) && myClasses.length)
+        ? sortClassesByOrder(myClasses).map(c => c.name || c)
+        : ['6А','6Б','6В','7А','7Б','7В','8А','8Б','9А','10А','10Б','10В','10Г','10Д'];
+    list.forEach(cls => {
+        const lbl = document.createElement('label');
+        lbl.className = 'inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gray-50 border border-gray-200 cursor-pointer';
+        lbl.innerHTML = `<input type="checkbox" class="vq-class-cb" value="${cls}" onchange="if(this.checked) document.getElementById('vq-class-all').checked=false;"> ${cls}`;
+        box.appendChild(lbl);
+    });
+};
+
 </script>
     <!-- END SECTION 12 -->
     
