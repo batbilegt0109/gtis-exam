@@ -660,7 +660,8 @@
                                 <select id="vocab-exam-select" onchange="loadVocabLive()" class="p-2 border rounded-xl font-bold bg-gray-50 min-w-[180px]"></select>
                                 <button type="button" onclick="openSelectedVocabQr()" class="px-3 py-2 bg-indigo-600 text-white rounded-xl font-bold"><i class="fa-solid fa-qrcode"></i> QR</button>
                                 <button type="button" onclick="loadSelectedVocabToForm()" class="px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold" title="Сонгосон сорилыг хүснэгтэд ачаалж засах"><i class="fa-solid fa-pen-to-square"></i> Засах</button>
-<button type="button" onclick="loadVocabLive()" class="px-3 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl font-bold"><i class="fa-solid fa-rotate"></i></button>
+				<button type="button" onclick="clearVocabSubmissions()" class="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold" title="Энэ сорилын бүх дүнг устгах"><i class="fa-solid fa-trash-can"></i> Дүн цэвэрлэх</button>
+				<button type="button" onclick="loadVocabLive()" class="px-3 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl font-bold"><i class="fa-solid fa-rotate"></i></button>
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-3 text-xs">
@@ -2853,13 +2854,38 @@ function loadSelectedVocabToForm() {
             if (typeof applyLivePrivacyMask === 'function') applyLivePrivacyMask();
         }
 
-        async function toggleRetake(subId, isChecked) {
+       async function toggleRetake(subId, isChecked) {
             const { error } = await sb.from('submissions').update({ allow_retake: isChecked }).eq('id', subId);
             if (error) {
                 showToast('Алдаа: ' + error.message, false);
                 return;
             }
             showToast(isChecked ? 'Сурагчид дахин өгөх эрх нээгдлээ!' : 'Дахин өгөх эрхийг хаалаа');
+            loadVocabLive();
+        }
+
+        async function clearVocabSubmissions() {
+            const sel = document.getElementById('vocab-exam-select');
+            const examId = sel?.value;
+            if (!examId) return showToast('Эхлээд сорилоо сонгоно уу', false);
+
+            const exam = myExams.find(e => e.id === examId);
+            const title = exam?.title || 'энэ сорил';
+
+            if (!confirm(`Анхаар!\n"${title}" сорилын сурагчдын өгсөн БҮХ дүнг устгаж, шинээр сорил авахад бэлдэх үү?`)) {
+                return;
+            }
+
+            const { error } = await sb
+                .from('submissions')
+                .delete()
+                .eq('exam_id', examId);
+
+            if (error) {
+                return showToast('Дүн устгахад алдаа: ' + error.message, false);
+            }
+
+            showToast(`"${title}" сорилын бүх дүн устгагдлаа!`);
             loadVocabLive();
         }
 
