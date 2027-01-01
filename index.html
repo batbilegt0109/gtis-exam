@@ -1496,15 +1496,18 @@ if (sub === 'shared') loadSharedExams();
             list.innerHTML = myClasses.map(c => {
                 const stus = (c.students || []).sort((a, b) => (a.roll_number || 0) - (b.roll_number || 0));
                 return `
-                    <div class="p-3.5 bg-gray-50 border rounded-xl">
-                        <div class="flex justify-between items-center mb-2">
-                            <span class="font-bold text-gray-900">${c.name} (${stus.length} сурагч)</span>
+                    <details class="p-3.5 bg-gray-50 border rounded-xl group">
+                        <summary class="flex justify-between items-center cursor-pointer list-none select-none">
+                            <span class="font-bold text-gray-900 flex items-center gap-2">
+                                <span class="text-indigo-600 text-[10px] transition-transform group-open:rotate-90">▶</span>
+                                ${c.name} <span class="text-gray-500 font-normal">(${stus.length} сурагч)</span>
+                            </span>
                             <div class="flex items-center gap-3">
-                                <button onclick="addStudentToClass('${c.id}', ${stus.length + 1})" class="text-emerald-600 hover:underline text-[11px] font-bold">+ Сурагч нэмэх</button>
-                                <button onclick="deleteClassCloud('${c.id}')" class="text-red-500 hover:underline text-[11px] font-bold">Анги устгах</button>
+                                <button type="button" onclick="event.preventDefault(); addStudentToClass('${c.id}', ${stus.length + 1})" class="text-emerald-600 hover:underline text-[11px] font-bold">+ Сурагч нэмэх</button>
+                                <button type="button" onclick="event.preventDefault(); deleteClassCloud('${c.id}')" class="text-red-500 hover:underline text-[11px] font-bold">Анги устгах</button>
                             </div>
-                        </div>
-                        <div class="overflow-x-auto bg-white border rounded-xl mt-2">
+                        </summary>
+                        <div class="overflow-x-auto bg-white border rounded-xl mt-3">
                             <table class="w-full text-[11px] text-left">
                                 <thead class="bg-gray-50 text-gray-600 border-b">
                                     <tr>
@@ -1521,14 +1524,14 @@ if (sub === 'shared') loadSharedExams();
                                             <td class="py-1.5 px-2.5 font-mono font-bold text-indigo-700">${s.student_code || String(s.roll_number || '').padStart(2, '0')}</td>
                                             <td class="py-1.5 px-2.5 font-semibold text-gray-800">${getPureNameOnly(s.full_name)}</td>
                                             <td class="py-1.5 px-2.5 text-center">
-                                                <button onclick="removeStudentFromClass('${s.id}', '${getPureNameOnly(s.full_name).replace(/'/g, '')}')" class="text-red-500 hover:bg-red-50 px-2 py-0.5 rounded font-bold" title="Шилжин явсан (хасах)">×</button>
+                                                <button type="button" onclick="removeStudentFromClass('${s.id}', '${getPureNameOnly(s.full_name).replace(/'/g, '')}')" class="text-red-500 hover:bg-red-50 px-2 py-0.5 rounded font-bold" title="Шилжин явсан (хасах)">×</button>
                                             </td>
                                         </tr>
                                     `).join('')}
                                 </tbody>
                             </table>
                         </div>
-                    </div>
+                    </details>
                 `;
             }).join('');
             syncOmrSelectors();
