@@ -1063,9 +1063,12 @@ if (sub === 'shared') loadSharedExams();
         }
 
         async function loadSharedExams() {
-            const { data, error } = await sb.from('exams').select('*').eq('is_public', true).neq('exam_type', 'vocab');
-            if (error) return showToast('Нөөц татахад алдаа: ' + error.message, false);
-            sharedExams = data || [];
+            const { data, error } = await sb.from('exams').select('*').eq('is_public', true);
+            if (error) {
+                console.error('Shared load error:', error);
+                return showToast('Нөөц татахад алдаа: ' + error.message, false);
+            }
+            sharedExams = (data || []).filter(e => e.exam_type !== 'vocab');
             renderSharedGradeFilters();
             renderSharedExams();
         }
