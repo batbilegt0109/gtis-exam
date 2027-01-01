@@ -2135,8 +2135,38 @@ function getStudentCodeByName(clsName, stuName) {
             const bestIt = items.length ? [...items].sort((a, b) => b.pPct - a.pPct)[0] : null;
             const weakIt = items.length ? [...items].sort((a, b) => a.pPct - b.pPct)[0] : null;
             const letters = ['A', 'B', 'C', 'D', 'E'];
-
             const krNote = kr20 >= 0.8 ? 'сайн' : kr20 >= 0.7 ? 'боломжийн' : 'сул — дүнг болгоомжтой тайлбарла';
+
+            // Дэлгэц дээрх баганан графикийг зураг болгож авах
+            const chartCanvas = document.getElementById('an-chart');
+            const chartImgUrl = chartCanvas ? chartCanvas.toDataURL('image/png') : '';
+            const chartHtml = chartImgUrl
+                ? `<h2>Асуулт тус бүрийн гүйцэтгэлийн график (%)</h2>
+                   <div style="text-align:center;margin:10px 0;">
+                       <img src="${chartImgUrl}" style="max-width:100%;height:auto;border:1px solid #cbd5e1;border-radius:6px;" />
+                   </div>`
+                : '';
+
+            // Түвшний үнэлгээ (I-VIII) + график зураас
+            const lvlDefs = [
+                { name: 'I', range: '90–100%' }, { name: 'II', range: '80–89%' },
+                { name: 'III', range: '70–79%' }, { name: 'IV', range: '60–69%' },
+                { name: 'V', range: '50–59%' }, { name: 'VI', range: '40–49%' },
+                { name: 'VII', range: '30–39%' }, { name: 'VIII', range: '0–29%' }
+            ];
+            const buckets = Array.from({ length: 8 }, () => 0);
+            pcts.forEach(p => buckets[getLevelIndex(p)]++);
+            const lvlRowsHtml = lvlDefs.map((d, i) => {
+                const cnt = buckets[i];
+                const lPct = Math.round((cnt / n) * 100);
+                return `<tr>
+                    <td style="text-align:center;font-weight:bold;color:#312e81;">${d.name}</td>
+                    <td style="text-align:center;">${d.range}</td>
+                    <td style="text-align:center;font-weight:bold;">${cnt}</td>
+                    <td style="text-align:center;">${lPct}%</td>
+                    <td><div style="background:#e2e8f0;height:10px;width:100%;"><div style="background:#6366f1;height:10px;width:${lPct}%;"></div></div></td>
+                </tr>`;
+            }).join('');
 
             const itemRowsHtml = items.map(it => {
                 const ansL = letters[it.answer] || 'A';
@@ -2144,11 +2174,15 @@ function getStudentCodeByName(clsName, stuName) {
                     const isRight = ci === it.answer;
                     return `<td style="text-align:center;${isRight ? 'background:#dcfce7;font-weight:bold;color:#166534;' : ''}">${it.dist[ci]}</td>`;
                 }).join('');
+                const barColor = it.pPct >= 80 ? '#10b981' : it.pPct >= 50 ? '#6366f1' : '#ef4444';
                 return `<tr>
                     <td style="text-align:center;font-weight:bold;">${it.num}</td>
                     <td>${it.title}</td>
                     <td style="text-align:center;color:#059669;font-weight:bold;">${ansL}</td>
-                    <td style="text-align:right;font-weight:bold;">${it.pPct}%</td>
+                    <td>
+                        <div style="font-weight:bold;text-align:right;font-size:9px;">${it.pPct}%</div>
+                        <div style="background:#e2e8f0;height:6px;width:100%;"><div style="background:${barColor};height:6px;width:${it.pPct}%;"></div></div>
+                    </td>
                     ${cells}
                 </tr>`;
             }).join('');
@@ -2199,12 +2233,20 @@ function getStudentCodeByName(clsName, stuName) {
                 ${bestIt ? `<p><strong>Хамгийн сайн эзэмшсэн агуулга:</strong> ${bestIt.title} (${bestIt.pPct}%)</p>` : ''}
                 ${weakIt ? `<p><strong>Цаашид анхаарах агуулга:</strong> ${weakIt.title} (${weakIt.pPct}%)</p>` : ''}
 
+                ${chartHtml}
+
                 <h2>Асуулт тус бүрийн гүйцэтгэл (A–D сонголтын тархалт)</h2>
                 <table>
-                    <tr><th style="width:30px;">№</th><th>Агуулга</th><th style="width:36px;">Зөв</th><th style="width:65px;">Гүйцэтгэл</th><th style="width:30px;">A</th><th style="width:30px;">B</th><th style="width:30px;">C</th><th style="width:30px;">D</th></tr>
+                    <tr><th style="width:30px;">№</th><th>Агуулга</th><th style="width:36px;">Зөв</th><th style="width:85px;">Гүйцэтгэл</th><th style="width:30px;">A</th><th style="width:30px;">B</th><th style="width:30px;">C</th><th style="width:30px;">D</th></tr>
                     ${itemRowsHtml}
                 </table>
                 <p style="font-size:9px;color:#64748b;">A–D: тухайн хувилбарыг сонгосон сурагчийн тоо. Ногоон нүд нь зөв хариулт.</p>
+
+                <h2>Түвшний үнэлгээ (I–VIII)</h2>
+                <table>
+                    <tr><th style="width:50px;">Түвшин</th><th style="width:80px;">Гүйцэтгэл</th><th style="width:60px;">Тоо</th><th style="width:55px;">Хувь</th><th>График</th></tr>
+                    ${lvlRowsHtml}
+                </table>
 
                 <h2>Асуултын чанарын шинжилгээ</h2>
                 <p><strong>KR-20 найдвартай байдал:</strong> ${kr20.toFixed(2)} (${krNote})</p>
@@ -2237,8 +2279,11 @@ function getStudentCodeByName(clsName, stuName) {
             const qualPct = Math.round((pcts.filter(p => p >= 80).length / n) * 100);
             const { items, kr20 } = computeItemAnalysis(exam, subs);
 
+            const chartCanvas = document.getElementById('an-chart');
+            const chartImgUrl = chartCanvas ? chartCanvas.toDataURL('image/png') : '';
+
             const html = `<!DOCTYPE html><html lang="mn"><head><meta charset="utf-8"><title>${exam?.title || 'Танилцуулга'}</title>
-            <style>body{font-family:Inter,sans-serif;background:#0f172a;color:#fff;padding:30px;max-width:900px;margin:auto}
+            <style>body{font-family:Inter,sans-serif;background:#0f172a;color:#fff;padding:30px;max-width:920px;margin:auto}
             .card{background:#1e293b;border-radius:18px;padding:24px;margin-bottom:20px;border:1px solid #334155}
             .kpi{display:flex;gap:16px;justify-content:space-around;text-align:center;margin-top:16px}
             table{width:100%;border-collapse:collapse;font-size:12px;margin-top:12px}th,td{border:1px solid #475569;padding:6px 8px;text-align:left}th{background:#0f172a}</style></head>
@@ -2253,6 +2298,10 @@ function getStudentCodeByName(clsName, stuName) {
                         <div><div style="font-size:28px;font-weight:900;color:#fbbf24">${qualPct}%</div><div style="font-size:12px;color:#94a3b8">Чанар</div></div>
                     </div>
                 </div>
+                ${chartImgUrl ? `<div class="card" style="text-align:center;background:#fff;color:#0f172a">
+                    <h3 style="margin-top:0">Асуулт тус бүрийн гүйцэтгэлийн график (%)</h3>
+                    <img src="${chartImgUrl}" style="max-width:100%;height:auto;" />
+                </div>` : ''}
                 <div class="card">
                     <h3>Асуулт тус бүрийн гүйцэтгэл ба чанар</h3>
                     <table><tr><th>№</th><th>Агуулга</th><th>Гүйцэтгэл</th><th>Үнэлгээ</th><th>Ялгах (D)</th></tr>
@@ -2264,6 +2313,7 @@ function getStudentCodeByName(clsName, stuName) {
             a.download = 'GTIS_Presentation.html';
             a.click();
         }
+
 
         // ---- VOCAB QUIZ & LIVE BOARD ----
         let vqRowCount = 0;
