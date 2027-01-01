@@ -1682,16 +1682,18 @@ if (sub === 'shared') loadSharedExams();
             ['А','Б','В','Г'].forEach(x => { const b = document.getElementById('ev-' + x); if (b) b.className = x === activeEntryVariant ? 'ev-btn px-3 py-1.5 rounded-lg bg-indigo-600 text-white' : 'ev-btn px-3 py-1.5 rounded-lg bg-gray-100 text-gray-700'; });
         }
         function syncEntrySelectors() {
+            const regularExams = myExams.filter(e => e.exam_type !== 'vocab');
             const exSel = document.getElementById('entry-exam-select');
-            if (exSel) { const p = exSel.value; exSel.innerHTML = myExams.map(e => `<option value="${e.id}">${e.title}</option>`).join(''); if (p && myExams.some(e => e.id === p)) exSel.value = p; }
+            if (exSel) { const p = exSel.value; exSel.innerHTML = regularExams.map(e => `<option value="${e.id}">${e.title}</option>`).join(''); if (p && regularExams.some(e => e.id === p)) exSel.value = p; }
             const clSel = document.getElementById('entry-class-select');
             if (clSel) { const p = clSel.value; clSel.innerHTML = myClasses.map(c => `<option value="${c.id}">${c.name}</option>`).join(''); if (p && myClasses.some(c => c.id === p)) clSel.value = p; }
             const listExSel = document.getElementById('entry-list-exam-select');
-            if (listExSel && myExams.length) {
+            if (listExSel && regularExams.length) {
                 const p = listExSel.value || localStorage.getItem('gtis_active_exam');
-                listExSel.innerHTML = myExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
-                if (p && myExams.some(e => e.id === p)) listExSel.value = p;
+                listExSel.innerHTML = regularExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+                if (p && regularExams.some(e => e.id === p)) listExSel.value = p;
             }
+        
         }
         async function loadEntrySubmissions() {
             syncEntrySelectors();
@@ -2149,14 +2151,16 @@ if (sub === 'shared') loadSharedExams();
         let anChartInstance = null;
         let anSubmissions = [];
 
-        async function loadAnalyticsData() {
+       async function loadAnalyticsData() {
+            const regularExams = myExams.filter(e => e.exam_type !== 'vocab');
             const exSel = document.getElementById('an-exam-select');
             if (!exSel) return;
             const prev = exSel.value;
-            exSel.innerHTML = myExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
-            if (prev && myExams.some(e => e.id === prev)) exSel.value = prev;
+            exSel.innerHTML = regularExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+            if (prev && regularExams.some(e => e.id === prev)) exSel.value = prev;
             const examId = exSel.value;
             if (!examId) return;
+            
 
             const { data } = await sb.from('submissions').select('*').eq('exam_id', examId);
             anSubmissions = data || [];
