@@ -516,7 +516,14 @@
                         <div id="entry-pane-list" class="entry-pane hidden bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
                             <h2 class="text-base font-black text-gray-900 mb-3">Оруулсан сурагчдын жагсаалт</h2>
 <div class="flex flex-wrap gap-2 mb-3 text-xs">
+    <div class="flex flex-wrap gap-2 mb-3 text-xs">
+    <select id="entry-list-exam-select" onchange="syncGlobalExamSelect(this.value); loadEntrySubmissions();" class="p-2 border rounded-xl font-bold bg-indigo-50 text-indigo-900 min-w-[200px]"></select>
     <select id="entry-list-class-filter" onchange="renderEntrySubmissionsTable()" class="p-2 border rounded-xl font-bold bg-gray-50">
+        <option value="ALL">Бүх анги</option>
+    </select>
+    <input type="text" id="entry-list-search" oninput="renderEntrySubmissionsTable()" placeholder="Сурагч хайх..." class="p-2 border rounded-xl bg-white">
+</div>
+<select id="entry-list-class-filter" onchange="renderEntrySubmissionsTable()" class="p-2 border rounded-xl font-bold bg-gray-50">
         <option value="ALL">Бүх анги</option>
     </select>
     <input type="text" id="entry-list-search" oninput="renderEntrySubmissionsTable()" placeholder="Сурагч хайх..." class="p-2 border rounded-xl bg-white">
@@ -1677,6 +1684,12 @@ if (sub === 'shared') loadSharedExams();
             if (exSel) { const p = exSel.value; exSel.innerHTML = myExams.map(e => `<option value="${e.id}">${e.title}</option>`).join(''); if (p && myExams.some(e => e.id === p)) exSel.value = p; }
             const clSel = document.getElementById('entry-class-select');
             if (clSel) { const p = clSel.value; clSel.innerHTML = myClasses.map(c => `<option value="${c.id}">${c.name}</option>`).join(''); if (p && myClasses.some(c => c.id === p)) clSel.value = p; }
+            const listExSel = document.getElementById('entry-list-exam-select');
+            if (listExSel && myExams.length) {
+                const p = listExSel.value || localStorage.getItem('gtis_active_exam');
+                listExSel.innerHTML = myExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+                if (p && myExams.some(e => e.id === p)) listExSel.value = p;
+            }
         }
         async function loadEntrySubmissions() {
             syncEntrySelectors();
@@ -2994,7 +3007,8 @@ function loadSelectedVocabToForm() {
 function syncGlobalExamSelect(examId) {
             if (!examId) return;
             localStorage.setItem('gtis_active_exam', examId);
-            ['entry-exam-select', 'omr-exam-select', 'an-exam-select', 'sheet-exam-select'].forEach(id => {
+            
+	['entry-exam-select', 'entry-list-exam-select', 'omr-exam-select', 'an-exam-select', 'sheet-exam-select'].forEach(id => {
                 const el = document.getElementById(id);
                 if (el && el.value !== examId && [...el.options].some(o => o.value === examId)) {
                     el.value = examId;
