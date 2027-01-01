@@ -873,6 +873,7 @@ if (typeof initClsGrid === 'function') initClsGrid(10);
         let vocabTimer = null;
 
         function switchMainTab(tab) {
+            localStorage.setItem('gtis_last_tab', tab);
             if (tab !== 'entry') stopLiveOmrCamera();
             if (vocabTimer) { clearInterval(vocabTimer); vocabTimer = null; }
 
