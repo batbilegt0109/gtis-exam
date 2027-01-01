@@ -2285,6 +2285,13 @@ function loadSelectedVocabToForm() {
                     return `<span class="inline-block px-1.5 py-0.5 rounded text-[11px] font-bold ${isLast ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-600'} mr-1 mb-0.5">${aScore}/${aMax}</span>`;
                 }).join('');
 
+                // Дахин өгүүлэх чек
+                const retakeChecked = lat.allow_retake ? 'checked' : '';
+                const retakeHtml = `<label class="inline-flex items-center gap-1 ml-2 cursor-pointer text-[10px] font-bold text-indigo-700" title="Ахин өгөх эрх нээх">
+                    <input type="checkbox" ${retakeChecked} onchange="toggleRetake('${lat.id}', this.checked)" class="w-3.5 h-3.5 accent-indigo-600">
+                    <span>Дахин</span>
+                </label>`;
+
                 const dt = lat.created_at || lat.submitted_at;
                 const timeStr = dt ? new Date(dt).toLocaleString('en-US', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
                 const stuCode = getStudentCodeByName(r.student_class, r.student_name);
@@ -2296,12 +2303,22 @@ function loadSelectedVocabToForm() {
                     <td class="p-2 font-bold live-privacy-name text-xs" data-real="${safeName}" data-code="${stuCode}">${r.student_name}</td>
                     <td class="p-2 font-bold text-xs">${score}/${maxScore}</td>
                     <td class="p-2 font-bold text-xs ${pctColor}">${pct}%</td>
-                    <td class="p-2 text-xs">${attemptsHtml}</td>
+                    <td class="p-2 text-xs">${attemptsHtml}${retakeHtml}</td>
                     <td class="p-2 text-gray-500 text-[11px]">${timeStr}</td>
                 </tr>`;
             }).join('');
 
             if (typeof applyLivePrivacyMask === 'function') applyLivePrivacyMask();
+        }
+
+        async function toggleRetake(subId, isChecked) {
+            const { error } = await sb.from('submissions').update({ allow_retake: isChecked }).eq('id', subId);
+            if (error) {
+                showToast('Алдаа: ' + error.message, false);
+                return;
+            }
+            showToast(isChecked ? 'Сурагчид дахин өгөх эрх нээгдлээ!' : 'Дахин өгөх эрхийг хаалаа');
+            loadVocabLive();
         }
 
         function applyLivePrivacyMask() {
