@@ -1499,7 +1499,10 @@ if (sub === 'shared') loadSharedExams();
                     <div class="p-3.5 bg-gray-50 border rounded-xl">
                         <div class="flex justify-between items-center mb-2">
                             <span class="font-bold text-gray-900">${c.name} (${stus.length} сурагч)</span>
-                            <button onclick="deleteClassCloud('${c.id}')" class="text-red-500 text-[11px] font-bold">Устгах</button>
+                            <div class="flex items-center gap-3">
+                                <button onclick="addStudentToClass('${c.id}', ${stus.length + 1})" class="text-emerald-600 hover:underline text-[11px] font-bold">+ Сурагч нэмэх</button>
+                                <button onclick="deleteClassCloud('${c.id}')" class="text-red-500 hover:underline text-[11px] font-bold">Анги устгах</button>
+                            </div>
                         </div>
                         <div class="overflow-x-auto bg-white border rounded-xl mt-2">
                             <table class="w-full text-[11px] text-left">
@@ -1508,6 +1511,7 @@ if (sub === 'shared') loadSharedExams();
                                         <th class="py-1.5 px-2.5 w-10 text-center">№</th>
                                         <th class="py-1.5 px-2.5 w-28">Код</th>
                                         <th class="py-1.5 px-2.5">Овог, нэр</th>
+                                        <th class="py-1.5 px-2.5 w-14 text-center">Хасах</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-gray-100">
@@ -1516,6 +1520,9 @@ if (sub === 'shared') loadSharedExams();
                                             <td class="py-1.5 px-2.5 text-center text-gray-400 font-bold">${s.roll_number || ''}</td>
                                             <td class="py-1.5 px-2.5 font-mono font-bold text-indigo-700">${s.student_code || String(s.roll_number || '').padStart(2, '0')}</td>
                                             <td class="py-1.5 px-2.5 font-semibold text-gray-800">${getPureNameOnly(s.full_name)}</td>
+                                            <td class="py-1.5 px-2.5 text-center">
+                                                <button onclick="removeStudentFromClass('${s.id}', '${getPureNameOnly(s.full_name).replace(/'/g, '')}')" class="text-red-500 hover:bg-red-50 px-2 py-0.5 rounded font-bold" title="Шилжин явсан (хасах)">×</button>
+                                            </td>
                                         </tr>
                                     `).join('')}
                                 </tbody>
@@ -1525,6 +1532,30 @@ if (sub === 'shared') loadSharedExams();
                 `;
             }).join('');
             syncOmrSelectors();
+        }
+
+        async function addStudentToClass(classId, nextRoll) {
+            const name = prompt('Шилжин ирсэн сурагчийн овог, нэр:');
+            if (!name || !name.trim()) return;
+            const code = prompt('Сурагчийн код (заавал биш, хоосон орхиж болно):', '') || '';
+
+            const { error } = await sb.from('students').insert({
+                class_id: classId,
+                full_name: name.trim(),
+                student_code: code.trim() || String(nextRoll).padStart(2, '0'),
+                roll_number: nextRoll
+            });
+            if (error) return showToast('Нэмэхэд алдаа: ' + error.message, false);
+            showToast(`"${name.trim()}" сурагчийг амжилттай нэмлээ!`);
+            loadClassesFromCloud();
+        }
+
+        async function removeStudentFromClass(studentId, studentName) {
+            if (!confirm(`"${studentName}" сурагчийг энэ ангиас хасах уу?`)) return;
+            const { error } = await sb.from('students').delete().eq('id', studentId);
+            if (error) return showToast('Хасахад алдаа: ' + error.message, false);
+            showToast(`"${studentName}" сурагчийг хаслаа.`);
+            loadClassesFromCloud();
         }
 
         let clsRowCount = 0;
@@ -1603,11 +1634,19 @@ if (sub === 'shared') loadSharedExams();
             await loadClassesFromCloud();
         }
 
-        async function deleteClassCloud(id) {
-            if (!confirm('Энэ ангийг бүх сурагчийнх нь хамт устгах уу?')) return;
-            await sb.from('classes').delete().eq('id', id);
-            showToast('Устгагдлаа');
-            await loadClassesFromCloud();
+        async function deleteClassCloud(classId) {
+            const cls = myClasses.find(c => c.id === classId);
+            const clsName = cls ? cls.name : 'энэ анги';
+            const stuCount = cls?.students?.length || 0;
+
+            if (!confirm(`Анхаар! "${clsName}" ангийг (${stuCount} сурагчийн хамт) бүрмөсөн устгах уу?\n\nЭнэ үйлдлийг буцаах боломжгүй.`)) {
+                return;
+            }
+
+            const { error } = await sb.from('classes').delete().eq('id', classId);
+            if (error) return showToast('Устгахад алдаа: ' + error.message, false);
+            showToast(`"${clsName}" ангийг амжилттай устгалаа.`);
+            loadClassesFromCloud();
         }
 
         // ---- ENTRY & GRADING ----
