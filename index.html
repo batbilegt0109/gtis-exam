@@ -2262,27 +2262,34 @@ function loadSelectedVocabToForm() {
                 grouped.get(key).attempts.push(s);
             });
 
-            // Хамгийн сүүлд өгсөн цагаар нь дээр нь байрлуулж эрэмбэлэх
+            // Хамгийн өндөр оноотой оролдлогыг (best) олох, сүүлд өгсөн цагаар эрэмбэлэх
             const rows = Array.from(grouped.values()).map(g => {
                 const latest = g.attempts[g.attempts.length - 1];
-                return { ...g, latest };
+                let best = g.attempts[0];
+                g.attempts.forEach(a => {
+                    const aPct = Number(a.max_score || 0) > 0 ? (Number(a.score || 0) / Number(a.max_score || 0)) : 0;
+                    const bPct = Number(best.max_score || 0) > 0 ? (Number(best.score || 0) / Number(best.max_score || 0)) : 0;
+                    if (aPct > bPct) best = a;
+                });
+                return { ...g, latest, best };
             }).sort((a, b) => new Date(b.latest.created_at || b.latest.submitted_at || 0) - new Date(a.latest.created_at || a.latest.submitted_at || 0));
 
             if (countEl) countEl.textContent = `${rows.length} сурагч өгсөн`;
 
             tbody.innerHTML = rows.map((r, idx) => {
+                const best = r.best;
                 const lat = r.latest;
-                const score = Number(lat.score || 0);
-                const maxScore = Number(lat.max_score || 0);
+                const score = Number(best.score || 0);
+                const maxScore = Number(best.max_score || 0);
                 const pct = maxScore > 0 ? Math.round((score / maxScore) * 100) : 0;
                 const pctColor = pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-rose-600';
 
-                // Оролдлогууд баганад дарааллаар нь дүнгүүдийг харуулах
-                const attemptsHtml = r.attempts.map((a, ai) => {
+                // Оролдлогууд баганад бүх оролдлогыг харуулж, хамгийн өндрийг нь тодруулах
+                const attemptsHtml = r.attempts.map(a => {
                     const aScore = Number(a.score || 0);
                     const aMax = Number(a.max_score || 0);
-                    const isLast = ai === r.attempts.length - 1;
-                    return `<span class="inline-block px-1.5 py-0.5 rounded text-[11px] font-bold ${isLast ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-600'} mr-1 mb-0.5">${aScore}/${aMax}</span>`;
+                    const isBest = a.id === best.id;
+                    return `<span class="inline-block px-1.5 py-0.5 rounded text-[11px] font-bold ${isBest ? 'bg-indigo-100 text-indigo-800 ring-1 ring-indigo-300' : 'bg-gray-100 text-gray-600'} mr-1 mb-0.5">${aScore}/${aMax}</span>`;
                 }).join('');
 
                 // Дахин өгүүлэх чек
@@ -2372,11 +2379,29 @@ function loadSelectedVocabToForm() {
             }
         }
 
-        function startStudentExam() {
+        async function startStudentExam() {
             const val = document.getElementById('stu-class-select').value;
             if (!val) return showToast('Ангиа сонгоно уу', false);
             if (val === '__GUEST__' && !document.getElementById('stu-name').value.trim()) return showToast('Нэрээ бичнэ үү', false);
             if (val !== '__GUEST__' && !document.getElementById('stu-name-select').value) return showToast('Өөрийн нэрийг сонгоно уу', false);
+
+            const clsName = val === '__GUEST__' ? (document.getElementById('stu-class').value.trim() || 'Зочин') : (stuClassesCache.find(c => c.id === val)?.name || '');
+            const stuName = val === '__GUEST__' ? document.getElementById('stu-name').value.trim() : document.getElementById('stu-name-select').value;
+
+            // Өмнө нь шалгалт өгсөн эсэх болон "Дахин" өгөх эрх нээгдсэн эсэхийг шалгах
+            const { data: prevSubs } = await sb
+                .from('submissions')
+                .select('id, allow_retake, created_at')
+                .eq('exam_id', activeStudentExam.id)
+                .eq('student_class', normalizeClassName(clsName))
+                .eq('student_name', stuName)
+                .order('created_at', { ascending: false })
+                .limit(1);
+
+            if (prevSubs && prevSubs.length > 0 && prevSubs[0].allow_retake !== true) {
+                showToast('Та энэ шалгалтыг өмнө нь өгсөн байна. Дахин өгөх бол багшаас эрхээ нээлгэнэ үү.', false);
+                return;
+            }
 
             document.getElementById('stu-step-info').classList.add('hidden');
             document.getElementById('stu-step-quiz').classList.remove('hidden');
