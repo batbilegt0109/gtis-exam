@@ -673,7 +673,7 @@
                         </div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-xs text-left">
-                                <thead class="bg-gray-50 uppercase text-gray-600 border-b"><tr><th class="p-2">#</th><th class="p-2">Анги</th><th class="p-2">Сурагч</th><th class="p-2 text-center">Оноо</th><th class="p-2 text-center">%</th><th class="p-2 text-left">Оролдлогууд</th><th class="p-2 text-right">Огноо / Цаг</th></tr></thead>
+                                <thead class="bg-gray-50 uppercase text-gray-600 border-b"><tr><th class="p-2">#</th><th class="p-2">Анги</th><th class="p-2">Сурагч</th><th class="p-2 text-center">Оноо</th><th class="p-2 text-center">%</th><th class="p-2 text-left">Оролдлогууд</th><th class="p-2 text-right">Огноо</th></tr></thead>
                                 <tbody id="vocab-live-tbody" class="divide-y"></tbody>
                             </table>
                         </div>
@@ -2836,7 +2836,9 @@ function loadSelectedVocabToForm() {
                 </label>`;
 
                 const dt = lat.created_at || lat.submitted_at;
-                const timeStr = dt ? new Date(dt).toLocaleString('en-US', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+const timeStr = dt ? new Date(dt).toLocaleDateString('en-US', { month: '2-digit', day: '2-digit' }) : '—';
+                const leaveCnt = Number(best.answers?._leaveCount || 0);
+                const leaveHtml = leaveCnt > 0 ? `<span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold" title="Сорилоос гарсан тоо">⚠ ${leaveCnt}</span>` : '';
                 const stuCode = getStudentCodeByName(r.student_class, r.student_name);
                 const safeName = (r.student_name || '').replace(/"/g, '&quot;');
 
@@ -2846,8 +2848,13 @@ function loadSelectedVocabToForm() {
                     <td class="p-2 font-bold live-privacy-name text-xs" data-real="${safeName}" data-code="${stuCode}">${r.student_name}</td>
                     <td class="p-2 font-bold text-xs">${score}/${maxScore}</td>
                     <td class="p-2 font-bold text-xs ${pctColor}">${pct}%</td>
-                    <td class="p-2 text-xs">${attemptsHtml}${retakeHtml}</td>
-                    <td class="p-2 text-gray-500 text-[11px]">${timeStr}</td>
+                    <td class="p-2 text-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex flex-wrap items-center gap-y-1">${attemptsHtml}${leaveHtml}</div>
+                            <div class="shrink-0">${retakeHtml}</div>
+                        </div>
+                    </td>
+                    <td class="p-2 text-gray-500 text-[11px] text-right whitespace-nowrap">${timeStr}</td>
                 </tr>`;
             }).join('');
 
