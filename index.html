@@ -1334,7 +1334,26 @@
                             <span class="font-bold text-gray-900">${c.name} (${stus.length} сурагч)</span>
                             <button onclick="deleteClassCloud('${c.id}')" class="text-red-500 text-[11px] font-bold">Устгах</button>
                         </div>
-                        <div class="flex flex-wrap gap-1.5">${stus.map(s => `<span class="px-2 py-0.5 bg-white border rounded-md text-[11px]">${s.student_code ? `<span class="font-mono font-bold text-indigo-700 mr-1">${s.student_code}</span>` : ''}${s.full_name}</span>`).join('')}</div>
+                        <div class="overflow-x-auto bg-white border rounded-xl mt-2">
+                            <table class="w-full text-[11px] text-left">
+                                <thead class="bg-gray-50 text-gray-600 border-b">
+                                    <tr>
+                                        <th class="py-1.5 px-2.5 w-10 text-center">№</th>
+                                        <th class="py-1.5 px-2.5 w-28">Код</th>
+                                        <th class="py-1.5 px-2.5">Овог, нэр</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-gray-100">
+                                    ${stus.map(s => `
+                                        <tr>
+                                            <td class="py-1.5 px-2.5 text-center text-gray-400 font-bold">${s.roll_number || ''}</td>
+                                            <td class="py-1.5 px-2.5 font-mono font-bold text-indigo-700">${s.student_code || String(s.roll_number || '').padStart(2, '0')}</td>
+                                            <td class="py-1.5 px-2.5 font-semibold text-gray-800">${getPureNameOnly(s.full_name)}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 `;
             }).join('');
@@ -1827,7 +1846,7 @@
                 return `<tr>
                     <td class="p-2 text-gray-500">${i + 1}</td>
                     <td class="p-2 font-semibold">${s.student_class || '-'}</td>
-                    <td class="p-2 font-bold stu-privacy-name" data-real="${(s.student_name || '').replace(/"/g, '&quot;')}">${s.student_name}</td>
+                    <td class="p-2 font-bold stu-privacy-name" data-real="${getPureNameOnly(s.student_name || '').replace(/"/g, '&quot;')}" data-code="${getStudentCodeByName(s.student_class, s.student_name)}">${getPureNameOnly(s.student_name || '')}</td>
                     <td class="p-2 text-center font-bold">${normalizeVariant(s.answers?._variant)}</td>
                     <td class="p-2 text-center font-bold">${s.score}/${s.max_score}</td>
                     <td class="p-2 text-center font-black ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}">${pct}%</td>
@@ -1897,13 +1916,28 @@
 
             applyAnalysisPrivacyMask();
         }
+function getStudentCodeByName(clsName, stuName) {
+            const normCls = normalizeClassName(clsName || '');
+            const cls = myClasses.find(c => normalizeClassName(c.name) === normCls);
+            const pure = getPureNameOnly(stuName || '');
+            const st = cls?.students?.find(s => s.full_name === stuName || getPureNameOnly(s.full_name) === pure);
+            if (st?.student_code) return st.student_code;
+            if (st?.roll_number) return String(st.roll_number).padStart(2, '0');
+            return '—';
+        }
 
         function applyAnalysisPrivacyMask() {
             const hide = !!document.getElementById('toggle-hide-names-analysis')?.checked;
-            document.querySelectorAll('.stu-privacy-name').forEach((el, i) => {
-                el.textContent = hide ? `Сурагч #${i + 1}` : (el.getAttribute('data-real') || el.textContent);
+            document.querySelectorAll('.stu-privacy-name').forEach(el => {
+                if (hide) {
+                    const code = el.getAttribute('data-code') || '—';
+                    el.innerHTML = `<span class="font-mono text-indigo-700">${code}</span>`;
+                } else {
+                    el.textContent = el.getAttribute('data-real') || el.textContent;
+                }
             });
         }
+        
 
         function exportAnalyticsCSV() {
             const subs = getFilteredAnalyticsSubs();
@@ -2067,7 +2101,7 @@
                 return `<tr>
                     <td class="p-2 text-gray-500">${i + 1}</td>
                     <td class="p-2 font-semibold">${s.student_class || '-'}</td>
-                    <td class="p-2 font-bold live-privacy-name" data-real="${(s.student_name || '').replace(/"/g, '&quot;')}">${s.student_name}</td>
+                    <td class="p-2 font-bold live-privacy-name" data-real="${getPureNameOnly(s.student_name || '').replace(/"/g, '&quot;')}" data-code="${getStudentCodeByName(s.student_class, s.student_name)}">${getPureNameOnly(s.student_name || '')}</td>>
                     <td class="p-2 text-center font-bold">${s.score}/${s.max_score}</td>
                     <td class="p-2 text-center font-black ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}">${pct}%</td>
                     <td class="p-2 text-[11px]">${leaveCnt > 0 ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">Гарсан: ${leaveCnt}</span>` : '<span class="text-emerald-600 font-bold">Цэвэр</span>'}</td>
@@ -2079,8 +2113,13 @@
 
         function applyLivePrivacyMask() {
             const hide = !!document.getElementById('toggle-hide-names')?.checked;
-            document.querySelectorAll('.live-privacy-name').forEach((el, i) => {
-                el.textContent = hide ? `Сурагч #${i + 1}` : (el.getAttribute('data-real') || el.textContent);
+            document.querySelectorAll('.live-privacy-name').forEach(el => {
+                if (hide) {
+                    const code = el.getAttribute('data-code') || '—';
+                    el.innerHTML = `<span class="font-mono text-indigo-700">${code}</span>`;
+                } else {
+                    el.textContent = el.getAttribute('data-real') || el.textContent;
+                }
             });
         }
 
