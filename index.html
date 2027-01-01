@@ -349,8 +349,25 @@
                                     <h3 class="text-sm font-black text-gray-900 mb-3">Шинэ анги үүсгэх (Үүлэнд)</h3>
                                     <label class="block text-xs font-bold text-gray-600 mb-1">Ангийн нэр (жнь: 10Б)</label>
                                     <input type="text" id="cls-name-input" placeholder="Жнь: 10Б" class="w-full p-2.5 border rounded-xl text-sm mb-3">
-                                    <label class="block text-xs font-bold text-gray-600 mb-1">Сурагчдын нэрс (мөр бүрт нэг нэр)</label>
-                                    <textarea id="cls-students-input" rows="8" placeholder="Азжаргал&#10;Алтанхуяг&#10;Амархүү" class="w-full p-2.5 border rounded-xl text-xs mb-3"></textarea>
+                                    <label class="block text-xs font-bold text-gray-600 mb-1">Сурагчдын жагсаалт (Excel-ээс хуулж тавьж болно)</label>
+                                    <div class="border border-gray-200 rounded-xl overflow-hidden mb-2">
+                                        <div class="max-h-64 overflow-y-auto">
+                                            <table class="w-full text-xs border-collapse">
+                                                <thead class="bg-gray-50 text-gray-600 sticky top-0 border-b">
+                                                    <tr>
+                                                        <th class="py-1.5 px-1.5 w-8 text-center">№</th>
+                                                        <th class="py-1.5 px-2 text-left w-28">Код</th>
+                                                        <th class="py-1.5 px-2 text-left">Овог, нэр</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody id="cls-grid-body" class="divide-y divide-gray-100 bg-white"></tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                    <div class="flex gap-2 mb-3">
+                                        <button type="button" onclick="addClsRows(10)" class="px-2.5 py-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-[11px] font-bold">+ 10 мөр</button>
+                                        <button type="button" onclick="initClsGrid(10)" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-[11px] font-bold">Цэвэрлэх</button>
+                                    </div>
                                     <button onclick="saveClassToCloud()" class="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold">Анги хадгалах</button>
                                 </div>
                                 <div class="lg:col-span-2 bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
@@ -782,6 +799,7 @@
             }
             addMcqField();
             if (typeof initVqGrid === 'function') initVqGrid(12);
+if (typeof initClsGrid === 'function') initClsGrid(10);
         });
 
         // ---- AUTH ----
@@ -1360,21 +1378,79 @@
             syncOmrSelectors();
         }
 
+        let clsRowCount = 0;
+        function initClsGrid(n = 10) {
+            const body = document.getElementById('cls-grid-body');
+            if (!body) return;
+            body.innerHTML = '';
+            clsRowCount = 0;
+            addClsRows(n);
+        }
+        function addClsRows(n = 10) {
+            const body = document.getElementById('cls-grid-body');
+            if (!body) return;
+            for (let i = 0; i < n; i++) {
+                clsRowCount++;
+                const r = clsRowCount;
+                const tr = document.createElement('tr');
+                tr.className = 'cls-row';
+                tr.innerHTML = `
+                    <td class="text-center text-gray-400 font-bold text-[10px] py-1">${r}</td>
+                    <td class="p-0.5"><input data-r="${r}" data-c="0" onpaste="handleClsPaste(event, ${r}, 0)" class="cls-cell w-full px-1.5 py-1 border border-transparent focus:border-indigo-400 rounded text-[11px] font-mono" placeholder="Код"></td>
+                    <td class="p-0.5"><input data-r="${r}" data-c="1" onpaste="handleClsPaste(event, ${r}, 1)" class="cls-cell w-full px-1.5 py-1 border border-transparent focus:border-indigo-400 rounded text-[11px]" placeholder="Овог, нэр"></td>
+                `;
+                body.appendChild(tr);
+            }
+        }
+        function handleClsPaste(ev, startRow, startCol) {
+            const text = (ev.clipboardData || window.clipboardData).getData('text');
+            if (!text || (!text.includes('\t') && !text.includes('\n'))) return;
+            ev.preventDefault();
+            const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim());
+            while (clsRowCount < startRow + lines.length - 1) addClsRows(10);
+            lines.forEach((line, ri) => {
+                line.split('\t').forEach((val, ci) => {
+                    const inp = document.querySelector(`.cls-cell[data-r="${startRow + ri}"][data-c="${startCol + ci}"]`);
+                    if (inp) inp.value = val.trim();
+                });
+            });
+        }
+
         async function saveClassToCloud() {
             const name = normalizeClassName(document.getElementById('cls-name-input')?.value || '');
-            const lines = (document.getElementById('cls-students-input')?.value || '').split('\n').map(x => x.trim()).filter(Boolean);
-            if (!name || !lines.length) return showToast('Ангийн нэр болон сурагчдын жагсаалтаа оруулна уу', false);
+            if (!name) return showToast('Ангийн нэр оруулна уу', false);
+
+            const rows = [];
+            let roll = 1;
+            document.querySelectorAll('.cls-row').forEach(tr => {
+                const code = (tr.querySelector('[data-c="0"]')?.value || '').trim();
+                const fullName = (tr.querySelector('[data-c="1"]')?.value || '').trim();
+                if (fullName || code) {
+                    rows.push({
+                        roll_number: roll++,
+                        student_code: code || '',
+                        full_name: fullName || code
+                    });
+                }
+            });
+            if (!rows.length) return showToast('Дор хаяж 1 сурагчийн мэдээлэл оруулна уу', false);
+
             const { data: cls, error } = await sb.from('classes').insert({ teacher_id: currentUser.id, name }).select().single();
             if (error) return showToast('Анги хадгалах алдаа: ' + error.message, false);
-            const rows = lines.map((line, i) => {
-                const p = parseCodeAndName(line);
-                return { class_id: cls.id, teacher_id: currentUser.id, roll_number: i + 1, student_code: p.code || String(i + 1).padStart(2, '0'), full_name: p.name };
-            });
-            const { error: stuErr } = await sb.from('students').insert(rows);
+
+            const insertData = rows.map(r => ({
+                class_id: cls.id,
+                teacher_id: currentUser.id,
+                roll_number: r.roll_number,
+                student_code: r.student_code,
+                full_name: r.full_name
+            }));
+            const { error: stuErr } = await sb.from('students').insert(insertData);
             if (stuErr) return showToast('Сурагч хадгалах алдаа: ' + stuErr.message, false);
+
             document.getElementById('cls-name-input').value = '';
-            document.getElementById('cls-students-input').value = '';
-            showToast(`${name} анги (${rows.length} сурагч) хадгалагдлаа!`);
+            initClsGrid(10);
+            showToast(`${name} анги (${insertData.length} сурагч) хадгалагдлаа!`);
             await loadClassesFromCloud();
         }
 
