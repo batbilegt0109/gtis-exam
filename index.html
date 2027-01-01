@@ -184,6 +184,7 @@
                             <button onclick="switchBankSub('material')" id="sub-bank-material" class="bank-sub w-full text-left px-3 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50"><i class="fa-solid fa-pen-to-square w-5"></i> Шалгалтын материал</button>
                             <button onclick="switchBankSub('sheet')" id="sub-bank-sheet" class="bank-sub w-full text-left px-3 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50"><i class="fa-solid fa-print w-5"></i> Хариултын хуудас</button>
                             <button onclick="switchBankSub('classes')" id="sub-bank-classes" class="bank-sub w-full text-left px-3 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50"><i class="fa-solid fa-users w-5"></i> Ангиуд, нэрс</button>
+<button onclick="switchBankSub('shared')" id="sub-bank-shared" class="bank-sub w-full text-left px-3 py-2.5 rounded-xl text-gray-600 hover:bg-gray-50"><i class="fa-solid fa-share-nodes w-5"></i> Нөөц (Нээлттэй)</button>
                         </div>
                     </aside>
 
@@ -378,6 +379,18 @@
                                     <div id="classes-list" class="space-y-3 text-xs"></div>
                                 </div>
                             </div>
+			<!-- Нөөц (Бүх багшид нээлттэй шалгалтууд) -->
+                        <div id="bank-pane-shared" class="bank-pane hidden">
+                            <div class="mb-4">
+                                <h2 class="text-lg font-black text-gray-900">Нөөц шалгалтын сан</h2>
+                                <p class="text-xs text-gray-500">Бүх багшийн хуваалцсан нээлттэй шалгалтууд. Та хуулж аваад өөрийнхөөрөө засаж ашиглах боломжтой.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 mb-4">
+                                <input type="text" id="shared-search" oninput="renderSharedExams()" placeholder="Нөөц шалгалт хайх..." class="p-2 border border-gray-300 rounded-xl text-xs bg-white w-full sm:w-64">
+                                <div id="shared-grade-filters" class="flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
+                            </div>
+                            <div id="shared-exams-grid" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -907,6 +920,7 @@ if (typeof initClsGrid === 'function') initClsGrid(10);
             });
             document.getElementById('sub-bank-' + sub).className = 'bank-sub w-full text-left px-3 py-2.5 rounded-xl bg-indigo-50 text-indigo-700';
             if (sub === 'sheet') syncSheetOptionsFromExam();
+if (sub === 'shared') loadSharedExams();
         }
 
         function switchEntrySub(sub) {
@@ -972,19 +986,33 @@ if (typeof initClsGrid === 'function') initClsGrid(10);
             } catch (e) {}
         }
 
+        let sharedExams = [];
+        let activeSharedGrade = 'Бүгд';
+
+        function getExamGradeLabel(e) {
+            const g = e.questions?.[0]?._meta?.gradeLevel;
+            if (g) return `${g}-р анги`;
+            const m = (e.title || '').match(/(\d{1,2})\s*[-–]?\s*(?:р анги|grade)/i);
+            return m ? `${m[1]}-р анги` : 'Бусад';
+        }
+
         function renderGradeFilters() {
-            const grades = ['Бүгд', ...new Set(myExams.map(e => e.exam_type === 'vocab' ? 'Нэр томъёо' : 'Шалгалт'))];
+            const regularExams = myExams.filter(e => e.exam_type !== 'vocab');
+            const found = [...new Set(regularExams.map(getExamGradeLabel))];
+            found.sort((a, b) => (parseInt(a) || 99) - (parseInt(b) || 99));
+            const grades = ['Бүгд', ...found];
             document.getElementById('exam-grade-filters').innerHTML = grades.map(g => `
                 <button onclick="activeGradeFilter='${g}';renderGradeFilters();renderExamsGrid()" class="px-3 py-1.5 rounded-full border ${activeGradeFilter === g ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-600 border-gray-300'}">${g}</button>
             `).join('');
         }
 
-       function renderExamsGrid() {
+        function renderExamsGrid() {
             const q = (document.getElementById('exam-search').value || '').toLowerCase();
-            // Зөвхөн энгийн шалгалтуудыг л харуулна (Нэр томъёоны сорилыг эндээс хасна)
             const list = myExams.filter(e => {
                 if (e.exam_type === 'vocab') return false;
-                return (e.title || '').toLowerCase().includes(q);
+                const matchTitle = (e.title || '').toLowerCase().includes(q);
+                const matchGrade = activeGradeFilter === 'Бүгд' || getExamGradeLabel(e) === activeGradeFilter;
+                return matchTitle && matchGrade;
             });
             const grid = document.getElementById('exams-grid');
             if (!list.length) {
@@ -996,14 +1024,19 @@ if (typeof initClsGrid === 'function') initClsGrid(10);
                 const p1 = qs.filter(x => (x.part || 1) === 1).length;
                 const p2 = qs.filter(x => x.part === 2).length;
                 const p3 = qs.filter(x => x.part === 3).length;
+                const gLabel = getExamGradeLabel(e);
                 const st = examStatsMap[e.id];
                 const badgeCls = st ? (st.avgPct >= 80 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : st.avgPct >= 60 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-rose-50 text-rose-700 border-rose-200') : '';
                 const statHtml = st && st.count > 0 ? `<div class="inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-lg border text-[11px] font-bold ${badgeCls}"><i class="fa-solid fa-chart-line"></i> ${st.count} сурагч · Дундаж: ${st.avgPct}%</div>` : '';
+                const isPub = !!e.is_public;
                 return `
                     <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-col justify-between">
                         <div>
                             <div class="flex justify-between items-center mb-2">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">Шалгалт</span>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">${gLabel}</span>
+                                    ${isPub ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">Нөөцөд нээлттэй</span>` : ''}
+                                </div>
                                 <span class="text-[11px] font-mono text-gray-400">${e.access_code}</span>
                             </div>
                             <h3 class="font-bold text-gray-900 text-sm mb-1">${e.title}</h3>
@@ -1014,11 +1047,102 @@ if (typeof initClsGrid === 'function') initClsGrid(10);
                             <button onclick="openQrModal('${e.access_code}', '${(e.title || '').replace(/'/g, '')}')" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold"><i class="fa-solid fa-qrcode mr-1"></i> QR</button>
                             <button onclick="printExam('${e.id}')" class="flex-1 py-2 bg-gray-800 hover:bg-black text-white rounded-xl text-xs font-bold"><i class="fa-solid fa-print mr-1"></i> Хэвлэх</button>
                             <button onclick="editSavedExam('${e.id}')" class="flex-1 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl text-xs font-bold"><i class="fa-solid fa-pen-to-square mr-1"></i> Засах</button>
+                            <button onclick="togglePublicExam('${e.id}', ${!isPub})" class="px-2.5 py-2 rounded-xl text-xs font-bold border ${isPub ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-gray-50 text-gray-600 border-gray-200'}" title="Нөөц санд бүх багшид нээлттэй болгох"><i class="fa-solid fa-share-nodes"></i></button>
                             <button onclick="deleteExam('${e.id}')" class="px-2.5 py-2 text-red-500 hover:bg-red-50 rounded-xl text-xs"><i class="fa-solid fa-trash"></i></button>
                         </div>
                     </div>
                 `;
             }).join('');
+        }
+
+        async function togglePublicExam(examId, makePublic) {
+            const { error } = await sb.from('exams').update({ is_public: makePublic }).eq('id', examId);
+            if (error) return showToast('Алдаа: ' + error.message, false);
+            showToast(makePublic ? 'Шалгалтыг "Нөөц" санд бүх багшид нээлттэй болголоо!' : 'Нөөц сангаас хаалаа.');
+            await loadMyExams();
+        }
+
+        async function loadSharedExams() {
+            const { data, error } = await sb.from('exams').select('*').eq('is_public', true).neq('exam_type', 'vocab');
+            if (error) return showToast('Нөөц татахад алдаа: ' + error.message, false);
+            sharedExams = data || [];
+            renderSharedGradeFilters();
+            renderSharedExams();
+        }
+
+        function renderSharedGradeFilters() {
+            const found = [...new Set(sharedExams.map(getExamGradeLabel))];
+            found.sort((a, b) => (parseInt(a) || 99) - (parseInt(b) || 99));
+            const grades = ['Бүгд', ...found];
+            const el = document.getElementById('shared-grade-filters');
+            if (!el) return;
+            el.innerHTML = grades.map(g => `
+                <button onclick="activeSharedGrade='${g}';renderSharedGradeFilters();renderSharedExams()" class="px-3 py-1.5 rounded-full border ${activeSharedGrade === g ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-600 border-gray-300'}">${g}</button>
+            `).join('');
+        }
+
+        function renderSharedExams() {
+            const q = (document.getElementById('shared-search')?.value || '').toLowerCase();
+            const list = sharedExams.filter(e => {
+                const matchTitle = (e.title || '').toLowerCase().includes(q);
+                const matchGrade = activeSharedGrade === 'Бүгд' || getExamGradeLabel(e) === activeSharedGrade;
+                return matchTitle && matchGrade;
+            });
+            const grid = document.getElementById('shared-exams-grid');
+            if (!grid) return;
+            if (!list.length) {
+                grid.innerHTML = `<div class="col-span-full bg-white border rounded-2xl p-10 text-center text-gray-400 text-sm">Одоогоор нөөц санд шалгалт алга байна.</div>`;
+                return;
+            }
+            grid.innerHTML = list.map(e => {
+                const qs = e.questions || [];
+                const p1 = qs.filter(x => (x.part || 1) === 1).length;
+                const p2 = qs.filter(x => x.part === 2).length;
+                const p3 = qs.filter(x => x.part === 3).length;
+                const gLabel = getExamGradeLabel(e);
+                return `
+                    <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">${gLabel}</span>
+                                <span class="text-[11px] font-mono text-gray-400">${e.access_code}</span>
+                            </div>
+                            <h3 class="font-bold text-gray-900 text-sm mb-1">${e.title}</h3>
+                            <p class="text-xs text-gray-500">I: ${p1} тест${p2 ? ` · II: ${p2} ЭЕШ` : ''}${p3 ? ` · III: ${p3} задгай` : ''}</p>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 pt-3 mt-3 border-t">
+                            <button onclick="cloneSharedExam('${e.id}')" class="flex-1 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold"><i class="fa-solid fa-copy mr-1"></i> Миний сан руу хуулах</button>
+                            <button onclick="printSharedExam('${e.id}')" class="px-3 py-2 bg-gray-800 hover:bg-black text-white rounded-xl text-xs font-bold"><i class="fa-solid fa-print"></i></button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function cloneSharedExam(examId) {
+            const src = sharedExams.find(e => e.id === examId);
+            if (!src) return;
+            const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+            const { error } = await sb.from('exams').insert({
+                teacher_id: currentUser.id,
+                title: src.title,
+                exam_type: 'mcq',
+                questions: src.questions,
+                access_code: code,
+                is_public: false
+            });
+            if (error) return showToast('Хуулахад алдаа: ' + error.message, false);
+            showToast(`"${src.title}" таны шалгалтын сан руу хуулагдлаа!`);
+            await loadMyExams();
+            switchBankSub('list');
+        }
+
+        function printSharedExam(examId) {
+            const exam = sharedExams.find(e => e.id === examId);
+            if (!exam) return;
+            const old = myExams.find(e => e.id === examId);
+            if (!old) myExams.push(exam);
+            printExam(examId);
         }
 
         function clearNewExamForm(silent = false) {
