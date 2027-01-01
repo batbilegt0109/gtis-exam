@@ -925,12 +925,32 @@ if (typeof initClsGrid === 'function') initClsGrid(10);
             await loadExamCardStats();
             renderGradeFilters();
             renderExamsGrid();
-            const opts = myExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+
+            // Энгийн шалгалтууд болон Нэр томъёоны сорилуудыг ТУСДАА салгах
+            const regularExams = myExams.filter(e => e.exam_type !== 'vocab');
+            const vocabExams = myExams.filter(e => e.exam_type === 'vocab');
+
+            const regularOpts = regularExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+            const vocabOpts = vocabExams.map(e => `<option value="${e.id}">${e.title}</option>`).join('');
+
+            // Энгийн шалгалтын хэсгүүдэд зөвхөн энгийн шалгалтууд орно
             const sheetSel = document.getElementById('sheet-exam-select');
-            if (sheetSel) sheetSel.innerHTML = opts;
+            if (sheetSel) sheetSel.innerHTML = regularOpts;
             const dl = document.getElementById('saved-exams-datalist');
-            if (dl) dl.innerHTML = myExams.map(e => `<option value="${(e.title || '').replace(/"/g, '&quot;')}">`).join('');
+            if (dl) dl.innerHTML = regularExams.map(e => `<option value="${(e.title || '').replace(/"/g, '&quot;')}">`).join('');
+
+            // Нэр томъёоны сорилын Live самбарт зөвхөн нэр томъёоны сорилууд орно
+            const vocabSel = document.getElementById('vocab-exam-select');
+            if (vocabSel) {
+                const prevVal = vocabSel.value;
+                vocabSel.innerHTML = vocabOpts;
+                if (prevVal && vocabExams.some(e => e.id === prevVal)) {
+                    vocabSel.value = prevVal;
+                }
+            }
+
             syncOmrSelectors();
+            if (typeof loadVocabLive === 'function') loadVocabLive();
         }
 
         async function loadExamCardStats() {
