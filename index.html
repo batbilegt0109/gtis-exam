@@ -2092,7 +2092,11 @@ function getStudentCodeByName(clsName, stuName) {
             updateVqStats();
         }
 
-        function clearVqGrid() { initVqGrid(12); }
+       function clearVqGrid() {
+            const titleInp = document.getElementById('vq-title');
+            if (titleInp) titleInp.value = '';
+            initVqGrid(12);
+        }
 
         function handleVqPaste(ev, startRow, startCol) {
             const text = (ev.clipboardData || window.clipboardData).getData('text');
@@ -2185,13 +2189,9 @@ function loadSelectedVocabToForm() {
             if (titleInp) titleInp.value = exam.title || '';
 
             const qs = exam.questions || [];
-            if (typeof clearVqGrid === 'function') clearVqGrid();
+            initVqGrid(Math.max(12, qs.length + 2));
             const tbody = document.getElementById('vq-grid-body');
             if (!tbody) return showToast('Хүснэгт олдсонгүй', false);
-
-            if (tbody.querySelectorAll('tr').length < qs.length && typeof addVqRows === 'function') {
-                addVqRows(qs.length - tbody.querySelectorAll('tr').length + 2);
-            }
 
             const rows = tbody.querySelectorAll('tr');
             qs.forEach((q, idx) => {
