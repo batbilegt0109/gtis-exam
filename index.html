@@ -2078,6 +2078,9 @@ if (sub === 'shared') loadSharedExams();
             setTimeout(() => banner.classList.add('hidden'), 1800);
         }
 
+        let omrLastSavedTime = 0;
+        let omrNeedsPaperChange = false;
+
         async function autoScanLiveFrame() {
             if (omrIsScanning || !omrVideoStream) return;
             const video = document.getElementById('omr-video'), canvas = document.getElementById('omr-canvas');
@@ -2089,7 +2092,14 @@ if (sub === 'shared') loadSharedExams();
                 const ctx = canvas.getContext('2d', { willReadFrequently: true });
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
                 const m = findCornerMarkers(ctx.getImageData(0, 0, canvas.width, canvas.height), canvas.width, canvas.height);
-                if (!(m.tl && m.tr && m.bl && m.br)) return;
+                const hasAll4 = !!(m.tl && m.tr && m.bl && m.br);
+
+                // 1. Хэрэв өмнөх цаасаа дөнгөж уншуулчихсан бол цаасыг КАМЕРААС ХОЛДУУЛТАЛ дахин уншихгүй!
+                if (!hasAll4) {
+                    omrNeedsPaperChange = false;
+                    return;
+                }
+                if (omrNeedsPaperChange) return;
 
                 const img = new Image();
                 await new Promise(res => { img.onload = res; img.src = canvas.toDataURL('image/jpeg', 0.8); });
@@ -2097,15 +2107,17 @@ if (sub === 'shared') loadSharedExams();
                 renderOmrDetectedFields();
                 runOmrAutoScan();
 
+                // 2. Сурагчийн кодыг БОДИТООР таньсан эсэхийг шалгах (таньж чадаагүй бол Азбилэг дээр бүү хадгал!)
+                const statusText = document.getElementById('omr-status')?.textContent || '';
+                if (!statusText.includes('Танигдлаа:')) return;
+
                 const stuId = document.getElementById('omr-student-select')?.value;
                 const examId = document.getElementById('omr-exam-select')?.value;
                 if (!stuId || !examId) return;
 
-                const key = `${examId}::${stuId}`;
-                if (key === omrLastSavedKey && Date.now() - omrLastSavedTime < 4000) return;
-                omrLastSavedKey = key;
+                // 3. Амжилттай хадгалаад, дараагийн цаас солигдтол түр түгжих
+                omrNeedsPaperChange = true;
                 omrLastSavedTime = Date.now();
-
                 await saveOmrSubmission(true);
             } finally { omrIsScanning = false; }
         }
