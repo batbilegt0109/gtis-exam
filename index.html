@@ -515,6 +515,12 @@
                         <!-- Оруулсан сурагчид -->
                         <div id="entry-pane-list" class="entry-pane hidden bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
                             <h2 class="text-base font-black text-gray-900 mb-3">Оруулсан сурагчдын жагсаалт</h2>
+<div class="flex flex-wrap gap-2 mb-3 text-xs">
+    <select id="entry-list-class-filter" onchange="renderEntrySubmissionsTable()" class="p-2 border rounded-xl font-bold bg-gray-50">
+        <option value="ALL">Бүх анги</option>
+    </select>
+    <input type="text" id="entry-list-search" oninput="renderEntrySubmissionsTable()" placeholder="Сурагч хайх..." class="p-2 border rounded-xl bg-white">
+</div>
                             <div class="overflow-x-auto">
                                 <table class="w-full text-xs text-left">
                                     <thead class="bg-gray-50 uppercase text-gray-600 border-b">
@@ -1763,11 +1769,37 @@ if (sub === 'shared') loadSharedExams();
         }
         function renderEntrySubmissionsTable() {
             const tb = document.getElementById('entry-submissions-tbody');
+            const clSel = document.getElementById('entry-list-class-filter');
             if (!tb) return;
-            tb.innerHTML = entrySubmissions.map(s => {
+
+            if (clSel) {
+                const prev = clSel.value || 'ALL';
+                const classes = sortClassesByOrder([...new Set(entrySubmissions.map(s => normalizeClassName(s.student_class || '')).filter(Boolean))]);
+                clSel.innerHTML = `<option value="ALL">Бүх анги</option>` + classes.map(c => `<option value="${c}">${c}</option>`).join('');
+                if (prev === 'ALL' || classes.includes(prev)) clSel.value = prev;
+            }
+
+            const cf = clSel?.value || 'ALL';
+            const q = (document.getElementById('entry-list-search')?.value || '').toLowerCase();
+
+            // Давхардал арилгаж, нэг сурагчийн хамгийн өндөр оноог авах
+            const bestList = getUniqueBestSubs(entrySubmissions).filter(s => {
+                const matchC = cf === 'ALL' || normalizeClassName(s.student_class) === cf;
+                const matchQ = !q || (s.student_name || '').toLowerCase().includes(q);
+                return matchC && matchQ;
+            });
+
+            tb.innerHTML = bestList.map(s => {
                 const pct = Math.round((s.score / (s.max_score || 1)) * 100);
-                return `<tr><td class="p-2 font-semibold">${s.student_class}</td><td class="p-2">${s.student_name}</td><td class="p-2 text-center font-bold">${normalizeVariant(s.answers?._variant)}</td><td class="p-2 text-center font-bold">${s.score}/${s.max_score}</td><td class="p-2 text-center font-bold ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}">${pct}%</td><td class="p-2 text-center text-[10px] uppercase text-gray-500">${s.source || 'manual'}</td></tr>`;
-            }).join('');
+                return `<tr>
+                    <td class="p-2 font-semibold">${s.student_class}</td>
+                    <td class="p-2">${s.student_name}</td>
+                    <td class="p-2 text-center font-bold">${normalizeVariant(s.answers?._variant)}</td>
+                    <td class="p-2 text-center font-bold">${s.score}/${s.max_score}</td>
+                    <td class="p-2 text-center font-bold ${pct >= 80 ? 'text-emerald-600' : pct >= 60 ? 'text-amber-600' : 'text-red-600'}">${pct}%</td>
+                    <td class="p-2 text-center text-[10px] uppercase text-gray-500">${s.source || 'manual'}</td>
+                </tr>`;
+            }).join('') || `<tr><td colspan="6" class="p-6 text-center text-gray-400">Энэ шүүлтүүрт сурагч алга байна.</td></tr>`;
         }
 
         // ---- OMR SHEET PRINT & AUTO CAMERA READER (НЭГТГЭСЭН, БАГАНЫН ЗӨРҮҮГҮЙ) ----
@@ -2958,6 +2990,23 @@ function loadSelectedVocabToForm() {
                 }
             });
         })();
+
+function syncGlobalExamSelect(examId) {
+            if (!examId) return;
+            localStorage.setItem('gtis_active_exam', examId);
+            ['entry-exam-select', 'omr-exam-select', 'an-exam-select', 'sheet-exam-select'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el && el.value !== examId && [...el.options].some(o => o.value === examId)) {
+                    el.value = examId;
+                }
+            });
+        }
+        window.addEventListener('DOMContentLoaded', () => {
+            ['entry-exam-select', 'omr-exam-select', 'an-exam-select', 'sheet-exam-select'].forEach(id => {
+                document.getElementById(id)?.addEventListener('change', (e) => syncGlobalExamSelect(e.target.value));
+            });
+        });
+
     </script>
 </body>
 </html>
