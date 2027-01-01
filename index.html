@@ -627,7 +627,8 @@
                             <div class="flex items-center gap-2 text-xs">
                                 <select id="vocab-exam-select" onchange="loadVocabLive()" class="p-2 border rounded-xl font-bold bg-gray-50 min-w-[180px]"></select>
                                 <button type="button" onclick="openSelectedVocabQr()" class="px-3 py-2 bg-indigo-600 text-white rounded-xl font-bold"><i class="fa-solid fa-qrcode"></i> QR</button>
-                                <button type="button" onclick="loadVocabLive()" class="px-3 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl font-bold"><i class="fa-solid fa-rotate"></i></button>
+                                <button type="button" onclick="loadSelectedVocabToForm()" class="px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold" title="Сонгосон сорилыг хүснэгтэд ачаалж засах"><i class="fa-solid fa-pen-to-square"></i> Засах</button>
+<button type="button" onclick="loadVocabLive()" class="px-3 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl font-bold"><i class="fa-solid fa-rotate"></i></button>
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-3 text-xs">
@@ -977,12 +978,12 @@ if (typeof initClsGrid === 'function') initClsGrid(10);
             `).join('');
         }
 
-        function renderExamsGrid() {
+       function renderExamsGrid() {
             const q = (document.getElementById('exam-search').value || '').toLowerCase();
+            // Зөвхөн энгийн шалгалтуудыг л харуулна (Нэр томъёоны сорилыг эндээс хасна)
             const list = myExams.filter(e => {
-                const matchText = (e.title || '').toLowerCase().includes(q);
-                const g = e.exam_type === 'vocab' ? 'Нэр томъёо' : 'Шалгалт';
-                return matchText && (activeGradeFilter === 'Бүгд' || g === activeGradeFilter);
+                if (e.exam_type === 'vocab') return false;
+                return (e.title || '').toLowerCase().includes(q);
             });
             const grid = document.getElementById('exams-grid');
             if (!list.length) {
@@ -1001,7 +1002,7 @@ if (typeof initClsGrid === 'function') initClsGrid(10);
                     <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm flex flex-col justify-between">
                         <div>
                             <div class="flex justify-between items-center mb-2">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">${e.exam_type === 'vocab' ? 'Нэр томъёо' : 'Шалгалт'}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700">Шалгалт</span>
                                 <span class="text-[11px] font-mono text-gray-400">${e.access_code}</span>
                             </div>
                             <h3 class="font-bold text-gray-900 text-sm mb-1">${e.title}</h3>
@@ -2173,6 +2174,45 @@ function getStudentCodeByName(clsName, stuName) {
             const exam = myExams.find(e => e.id === document.getElementById('vocab-exam-select')?.value);
             if (!exam) return showToast('Сорилоо сонгоно уу', false);
             openQrModal(exam.access_code, exam.title);
+        }
+
+function loadSelectedVocabToForm() {
+            const examId = document.getElementById('vocab-exam-select')?.value;
+            const exam = myExams.find(e => e.id === examId);
+            if (!exam) return showToast('Эхлээд сорилоо сонгоно уу', false);
+
+            // Сорилын нэрийг оруулах
+            const titleInp = document.getElementById('vq-title') || document.querySelector('#tab-vocab input[type="text"]');
+            if (titleInp) titleInp.value = exam.title || '';
+
+            // Хүснэгтэд байх мөрүүдийг бэлтгэх
+            const qs = exam.questions || [];
+            if (typeof clearVqGrid === 'function') clearVqGrid();
+            const tbody = document.getElementById('vq-tbody') || document.querySelector('#vq-table tbody') || document.querySelector('#tab-vocab table tbody');
+            if (!tbody) return showToast('Хүснэгт олдсонгүй', false);
+
+            if (tbody.querySelectorAll('tr').length < qs.length && typeof addVqRows === 'function') {
+                addVqRows(qs.length - tbody.querySelectorAll('tr').length + 2);
+            }
+
+            const rows = tbody.querySelectorAll('tr');
+            qs.forEach((q, idx) => {
+                const tr = rows[idx];
+                if (!tr) return;
+                const inputs = tr.querySelectorAll('input');
+                if (inputs[0]) inputs[0].value = q.en || q.word || q.q || '';
+                if (inputs[1]) inputs[1].value = q.mn || q.meaning || (q.options ? q.options[q.answer ?? 0] : '') || '';
+                if (inputs[2] && q.alt1) inputs[2].value = q.alt1;
+                if (inputs[3] && q.alt2) inputs[3].value = q.alt2;
+            });
+
+            if (typeof updateVqStats === 'function') updateVqStats();
+            else {
+                const st = document.getElementById('vq-word-stats');
+                if (st) st.textContent = `${qs.length} үг`;
+            }
+
+            showToast(`"${exam.title}" сорилын ${qs.length} үг хүснэгтэд ачаалагдлаа!`);
         }
 
         async function loadVocabLive() {
