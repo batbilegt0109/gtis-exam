@@ -2181,14 +2181,12 @@ function loadSelectedVocabToForm() {
             const exam = myExams.find(e => e.id === examId);
             if (!exam) return showToast('Эхлээд сорилоо сонгоно уу', false);
 
-            // Сорилын нэрийг оруулах
-            const titleInp = document.getElementById('vq-title') || document.querySelector('#tab-vocab input[type="text"]');
+            const titleInp = document.getElementById('vq-title');
             if (titleInp) titleInp.value = exam.title || '';
 
-            // Хүснэгтэд байх мөрүүдийг бэлтгэх
             const qs = exam.questions || [];
             if (typeof clearVqGrid === 'function') clearVqGrid();
-            const tbody = document.getElementById('vq-tbody') || document.querySelector('#vq-table tbody') || document.querySelector('#tab-vocab table tbody');
+            const tbody = document.getElementById('vq-grid-body');
             if (!tbody) return showToast('Хүснэгт олдсонгүй', false);
 
             if (tbody.querySelectorAll('tr').length < qs.length && typeof addVqRows === 'function') {
@@ -2199,19 +2197,13 @@ function loadSelectedVocabToForm() {
             qs.forEach((q, idx) => {
                 const tr = rows[idx];
                 if (!tr) return;
-                const inputs = tr.querySelectorAll('input');
-                if (inputs[0]) inputs[0].value = q.en || q.word || q.q || '';
-                if (inputs[1]) inputs[1].value = q.mn || q.meaning || (q.options ? q.options[q.answer ?? 0] : '') || '';
-                if (inputs[2] && q.alt1) inputs[2].value = q.alt1;
-                if (inputs[3] && q.alt2) inputs[3].value = q.alt2;
+                const c0 = tr.querySelector('[data-c="0"]');
+                const c1 = tr.querySelector('[data-c="1"]');
+                if (c0) c0.value = q.q || '';
+                if (c1) c1.value = q.correct_text || (q.options ? q.options[q.answer ?? 0] : '') || '';
             });
 
             if (typeof updateVqStats === 'function') updateVqStats();
-            else {
-                const st = document.getElementById('vq-word-stats');
-                if (st) st.textContent = `${qs.length} үг`;
-            }
-
             showToast(`"${exam.title}" сорилын ${qs.length} үг хүснэгтэд ачаалагдлаа!`);
         }
 
@@ -2388,25 +2380,27 @@ function loadSelectedVocabToForm() {
             const clsName = val === '__GUEST__' ? (document.getElementById('stu-class').value.trim() || 'Зочин') : (stuClassesCache.find(c => c.id === val)?.name || '');
             const stuName = val === '__GUEST__' ? document.getElementById('stu-name').value.trim() : document.getElementById('stu-name-select').value;
 
-            // Өмнө нь шалгалт өгсөн эсэх болон "Дахин" өгөх эрх нээгдсэн эсэхийг шалгах
+            // Өмнө нь өгсөн эсэх ба "Дахин" чек нээлттэй эсэхийг шалгах
             const { data: prevSubs } = await sb
                 .from('submissions')
-                .select('id, allow_retake, created_at')
+                .select('id, student_name, allow_retake, created_at')
                 .eq('exam_id', activeStudentExam.id)
                 .eq('student_class', normalizeClassName(clsName))
-                .eq('student_name', stuName)
-                .order('created_at', { ascending: false })
-                .limit(1);
+                .order('created_at', { ascending: false });
 
-            if (prevSubs && prevSubs.length > 0 && prevSubs[0].allow_retake !== true) {
-                showToast('Та энэ шалгалтыг өмнө нь өгсөн байна. Дахин өгөх бол багшаас эрхээ нээлгэнэ үү.', false);
+            const pureStu = getPureNameOnly(stuName).toLowerCase();
+            const myLast = (prevSubs || []).find(s => getPureNameOnly(s.student_name || '').toLowerCase() === pureStu);
+
+            if (myLast && myLast.allow_retake !== true) {
+                showToast('Та энэ сорилыг өмнө нь өгсөн байна. Дахин өгөх бол багшаас эрхээ нээлгэнэ үү.', false);
                 return;
             }
 
             document.getElementById('stu-step-info').classList.add('hidden');
             document.getElementById('stu-step-quiz').classList.remove('hidden');
 
-            const qs = activeStudentExam.questions || [];
+            // Асуултуудыг сурагч бүрт өөр өөр дарааллаар холих
+            const qs = shuffleArray(activeStudentExam.questions || []);
             const letters = ['A','B','C','D','E'];
             document.getElementById('stu-questions-container').innerHTML = qs.map((q, i) => {
                 if (q.mode === 'type') {
