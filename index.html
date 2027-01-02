@@ -595,7 +595,14 @@
                     <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4"><div class="font-bold text-amber-800 mb-1"><i class="fa-solid fa-trophy mr-1"></i> Шилдэг сурагчид (90%+)</div><div id="an-top-stu" class="font-semibold text-amber-900">Өгөгдөл алга</div></div>
                 </div>
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                    <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm"><h3 class="text-sm font-black text-gray-900 mb-3">Асуулт тус бүрийн гүйцэтгэл (%)</h3><div class="h-64"><canvas id="an-chart"></canvas></div></div>
+<div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm">
+    <h3 class="text-sm font-black text-gray-900 mb-3">Асуулт тус бүрийн гүйцэтгэл (%)</h3>
+    <div class="overflow-x-auto pb-2">
+        <div id="an-chart-wrap" class="h-64" style="min-width: 100%;">
+            <canvas id="an-chart"></canvas>
+        </div>
+    </div>
+</div>
                     <div class="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm overflow-x-auto">
                         <h3 class="text-sm font-black text-gray-900 mb-3">Сурагчдын дүнгийн хүснэгт</h3>
                         <table class="w-full text-xs text-left">
@@ -681,6 +688,7 @@
                                 <button type="button" onclick="loadSelectedVocabToForm()" class="px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold" title="Сонгосон сорилыг хүснэгтэд ачаалж засах"><i class="fa-solid fa-pen-to-square"></i> Засах</button>
 				<button type="button" onclick="clearVocabSubmissions()" class="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold" title="Энэ сорилын бүх дүнг устгах"><i class="fa-solid fa-trash-can"></i> Дүн цэвэрлэх</button>
 				<button type="button" onclick="loadVocabLive()" class="px-3 py-2 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-xl font-bold"><i class="fa-solid fa-rotate"></i></button>
+				<button type="button" onclick="exportVocabCSV()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold" title="Дүнг Excel файлаар татах"><i class="fa-solid fa-file-excel"></i> Excel</button>
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-3 text-xs">
@@ -1271,7 +1279,7 @@ if (sub === 'shared') loadSharedExams();
                 <div class="flex flex-wrap justify-between items-center gap-2">
                     <span class="font-bold text-gray-700">Асуулт ${idx}</span>
                     <div class="flex items-center gap-2">
-                        <input type="text" list="skill-suggestions" class="mcq-skill px-2 py-1 border rounded-lg bg-white text-[11px] w-44" placeholder="Чадвар / Сэдэв">
+                        <input type="text" list="skill-suggestions" class="mcq-skill px-2 py-1 border rounded-lg bg-white text-[11px] w-44" placeholder="-- Чадвар --">
                         <button type="button" onclick="this.closest('.mcq-item').remove()" class="text-red-500"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                 </div>
@@ -2353,7 +2361,9 @@ function downloadWordTemplate() {
             const ctx = document.getElementById('an-chart');
             if (ctx) {
                 if (anChartInstance) anChartInstance.destroy();
-                anChartInstance = new Chart(ctx, {
+                const wrap = document.getElementById('an-chart-wrap');
+		if (wrap) wrap.style.minWidth = labels.length > 15 ? (labels.length * 38) + 'px' : '100%';
+		anChartInstance = new Chart(ctx, {
                     type: 'bar',
                     data: { labels, datasets: [{ label: 'Зөв хариулсан %', data: values, backgroundColor: values.map(v => v >= 80 ? '#10b981' : v >= 50 ? '#6366f1' : '#ef4444'), borderRadius: 6 }] },
                     options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
@@ -2978,6 +2988,29 @@ const timeStr = dt ? new Date(dt).toLocaleDateString('en-US', { month: '2-digit'
 
             showToast(`"${title}" сорилын бүх дүн устгагдлаа!`);
             loadVocabLive();
+        }
+
+	async function exportVocabCSV() {
+            const examId = document.getElementById('vocab-exam-select')?.value;
+            if (!examId) return showToast('Эхлээд сорилоо сонгоно уу', false);
+            const exam = myExams.find(e => e.id === examId);
+            const { data, error } = await sb.from('submissions').select('*').eq('exam_id', examId).order('created_at', { ascending: true });
+            if (error || !data?.length) return showToast('Татах дүн алга байна', false);
+
+            const bestList = getUniqueBestSubs(data);
+            const rows = [['Анги', 'Сурагч', 'Оноо', 'Дээд оноо', 'Хувь', 'Гарсан тоо', 'Огноо']];
+            bestList.forEach(s => {
+                const max = Number(s.max_score || 1);
+                const pct = Math.round((Number(s.score || 0) / max) * 100);
+                const leaveCnt = Number(s.answers?._leaveCount || 0);
+                const dt = s.created_at ? new Date(s.created_at).toLocaleDateString('en-US') : '';
+                rows.push([s.student_class, s.student_name, s.score, max, pct + '%', leaveCnt, dt]);
+            });
+            const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+            a.download = `${(exam?.title || 'Vocab_Result').replace(/[^\w\u0400-\u04FF]+/g, '_')}.csv`;
+            a.click();
         }
 
         function applyLivePrivacyMask() {
