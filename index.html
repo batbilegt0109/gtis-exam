@@ -223,6 +223,9 @@
                                             <i class="fa-solid fa-upload mr-1"></i> Word сонгох
                                             <input type="file" accept=".docx" onchange="importExamFromWord(event)" class="hidden">
                                         </label>
+					<button type="button" onclick="downloadWordTemplate()" class="px-3 py-1.5 bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 rounded-lg text-xs font-bold">
+    					<i class="fa-solid fa-download mr-1"></i> Загвар
+					</button>
                                         <button type="button" onclick="clearNewExamForm()" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-bold">
                                             <i class="fa-solid fa-broom mr-1"></i> Цэвэрлэх / Шинэ
                                         </button>
@@ -1411,6 +1414,23 @@ if (sub === 'shared') loadSharedExams();
             await loadMyExams();
         }
 
+function downloadWordTemplate() {
+            const html = `<html><head><meta charset="utf-8"></head><body style="font-family:Arial,sans-serif;">
+                <h2>Шалгалтын нэр (Жнь: 10-р ангийн Физик)</h2>
+                <h3>I хэсэг: Сонгох тест</h3>
+                <p>1. Хүчний нэгж аль нь вэ?<br>A) Килограмм (kg)<br>B) Ньютон (N)*<br>C) Жоуль (J)<br>D) Метр (m)</p>
+                <p>2. Хүчийг ямар багажаар хэмждэг вэ?<br>А. Термометр<br>Б. Динамометр*<br>В. Шугам<br>Г. Секунд хэмжигч</p>
+                <h3>II хэсэг: Бодлого</h3>
+                <p>Бодлого 1: 4 кг масстай биеийн жинг ол (g=10 Н/кг). weight=ab<br>A. 4 &nbsp; B. 0</p>
+                <h3>III хэсэг: Задгай даалгавар</h3>
+                <p>1. Үрэлтийн хүчний ашигтай ба хортой талыг тайлбарлана уу. (5 оноо)</p>
+            </body></html>`;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([html], { type: 'application/msword' }));
+            a.download = 'GTIS_Shalgalt_Zagvar.doc';
+            a.click();
+        }
+
         async function importExamFromWord(event) {
             const file = event.target.files?.[0];
             if (!file || typeof mammoth === 'undefined') return showToast('Word уншигч ачаалагдаагүй байна.', false);
@@ -1424,37 +1444,60 @@ if (sub === 'shared') loadSharedExams();
                 if (titleEl && !titleEl.value.trim()) titleEl.value = lines[0].slice(0, 80);
                 document.getElementById('mcq-list').innerHTML = '';
 
-                let curQ = null, inPart2 = false;
-                const parsedMcqs = [], parsedPart2 = [];
+                let curQ = null, section = 1;
+                const parsedMcqs = [], parsedPart2 = [], parsedPart3 = [];
                 const ansMap = { A:0, B:1, C:2, D:3, E:4, А:0, Б:1, В:2, Г:3, Д:4 };
 
                 for (let i = 0; i < lines.length; i++) {
                     const line = lines[i];
-                    if (/^part\s*2/i.test(line) || (/^part/i.test(line) && /бодлого/i.test(line))) {
+
+                    // I, II, III хэсгийг ялгах
+                    if (/^(?:part\s*1|I\s*хэсэг|сонгох\s*тест)/i.test(line)) {
                         if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
-                        curQ = null; inPart2 = true; continue;
+                        curQ = null; section = 1; continue;
                     }
-                    if (inPart2) { parsedPart2.push(line); continue; }
-                    const ansLine = line.match(/^(?:answer|ans|хариу|зөв\s*хариу)\s*[:\-\)]\s*([A-EА-Д])/i);
+                    if (/^(?:part\s*2|II\s*хэсэг|бодлого)/i.test(line) && !/^бодлого\s*\d+/i.test(line)) {
+                        if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
+                        curQ = null; section = 2; continue;
+                    }
+                    if (/^(?:part\s*3|III\s*хэсэг|задгай)/i.test(line)) {
+                        if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
+                        curQ = null; section = 3; continue;
+                    }
+
+                    if (section === 2) { parsedPart2.push(line); continue; }
+                    if (section === 3) { parsedPart3.push(line); continue; }
+
+                    // Зөв хариу мөр (Answer: B, Хариу: Б, Зөв хариу: B. гэх мэт)
+                    const ansLine = line.match(/^(?:answer|ans|хариу|зөв\s*хариу)\s*[:\-\)\.]?\s*([A-EА-Д])[\.\)\:]?/i);
                     if (ansLine) {
                         const target = parsedMcqs.length && (!curQ || curQ.opts.length === 0) ? parsedMcqs[parsedMcqs.length - 1] : curQ;
                         if (target && ansMap[ansLine[1].toUpperCase()] !== undefined) target.answer = ansMap[ansLine[1].toUpperCase()];
                         continue;
                     }
+
+                    // Сонголт мөр (A, A., A), А, Б, В, Г гэх мэт)
                     const optMatch = line.match(/^([A-EА-Д])[\)\.\:]\s*(.+)/);
                     if (optMatch && curQ) {
                         let txt = optMatch[2].trim();
-                        if (/\*+$/.test(txt) || /^\*/.test(txt)) { curQ.answer = curQ.opts.length; txt = txt.replace(/^\*+|\*+$/g, '').trim(); }
+                        if (/\*+$/.test(txt) || /^\*/.test(txt)) {
+                            curQ.answer = curQ.opts.length;
+                            txt = txt.replace(/^\*+|\*+$/g, '').trim();
+                        }
                         curQ.opts.push(txt);
-                        if (curQ.opts.length >= 4) { parsedMcqs.push(curQ); curQ = null; }
+                        if (curQ.opts.length >= 4 && !lines[i + 1]?.match(/^[EД][\)\.\:]/)) {
+                            parsedMcqs.push(curQ); curQ = null;
+                        }
                         continue;
                     }
-                    if (/^part\s*1/i.test(line) || (i === 0 && line === titleEl?.value)) continue;
+
+                    if (i === 0 && line === titleEl?.value) continue;
                     if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
                     curQ = { q: line.replace(/^\d+[\.\)]\s*/, ''), opts: [], answer: 0 };
                 }
                 if (curQ && curQ.opts.length >= 2) parsedMcqs.push(curQ);
 
+                // I хэсэг оруулах
                 parsedMcqs.forEach(item => {
                     addMcqField();
                     const card = document.getElementById('mcq-list').lastElementChild;
@@ -1463,21 +1506,42 @@ if (sub === 'shared') loadSharedExams();
                     card.querySelector('.mcq-ans').value = String(item.answer ?? 0);
                 });
 
+                // II хэсэг оруулах
                 if (parsedPart2.length > 0) {
                     const p2Blocks = parsedPart2.join('\n').split(/(?=Бодлого\s*\d+)/i).filter(b => b.trim());
-                    document.getElementById('new-part2-count').value = Math.min(p2Blocks.length, 10);
+                    const p2CountEl = document.getElementById('new-part2-count');
+                    if (p2CountEl) p2CountEl.value = Math.min(p2Blocks.length, 10);
                     renderPart2Fields();
                     document.querySelectorAll('.p2-item').forEach((card, idx) => {
                         const txt = (p2Blocks[idx] || '').replace(/\s+/g, ' ').trim();
-                        card.querySelector('.p2-q').value = txt;
-                        [...txt.matchAll(/\b([A-Ha-h])[\.\)\:]\s*(\d)\b/g)].forEach(m => {
+                        const qInp = card.querySelector('.p2-q');
+                        if (qInp) qInp.value = txt;
+                        [...txt.matchAll(/([A-Ha-h])[\.\)\:]\s*(\d)/g)].forEach(m => {
                             const ansInp = card.querySelector(`.p2-ans-${m[1].toLowerCase()}`);
                             if (ansInp && !ansInp.value) ansInp.value = m[2];
                         });
                     });
                 }
+
+                // III хэсэг (Задгай) оруулах
+                if (parsedPart3.length > 0) {
+                    const p3CountEl = document.getElementById('new-part3-count');
+                    if (p3CountEl) p3CountEl.value = Math.min(parsedPart3.length, 20);
+                    renderPart3Fields();
+                    document.querySelectorAll('.p3-item').forEach((card, idx) => {
+                        const txt = (parsedPart3[idx] || '').trim();
+                        const qInp = card.querySelector('.p3-q');
+                        if (qInp) qInp.value = txt.replace(/^\d+[\.\)]\s*/, '');
+                        const scoreMatch = txt.match(/\((\d+)\s*оноо\)/i);
+                        if (scoreMatch) {
+                            const maxInp = card.querySelector('.p3-max');
+                            if (maxInp) maxInp.value = scoreMatch[1];
+                        }
+                    });
+                }
+
                 event.target.value = '';
-                showToast(`Word файлаас ${parsedMcqs.length} тест${parsedPart2.length ? ' + II хэсэг' : ''} татлаа!`);
+                showToast(`Татлаа: I (${parsedMcqs.length}), II (${parsedPart2.length ? Math.min(parsedPart2.join('\n').split(/(?=Бодлого\s*\d+)/i).filter(b => b.trim()).length, 10) : 0}), III (${parsedPart3.length})!`);
             } catch (err) { showToast('Word алдаа: ' + err.message, false); }
         }
 
