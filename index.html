@@ -232,15 +232,21 @@
                                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4 text-xs">
                                     <div class="sm:col-span-2">
                                         <label class="block font-bold text-gray-600 mb-1">Шалгалтын нэр</label>
-                                        <input type="text" id="new-exam-title" list="saved-exams-datalist" onchange="onExamTitlePickFromList(this.value)" placeholder="Шинэ нэр бичих эсвэл ▼ дарж өмнөхөөс сонгох" class="w-full p-2.5 border rounded-xl text-sm">
+                                        <input type="text" id="new-exam-title" list="saved-exams-datalist" onchange="onExamTitlePickFromList(this.value)" placeholder="Шалгалтын нэр бичих" class="w-full p-2.5 border rounded-xl text-sm">
                                         <datalist id="saved-exams-datalist"></datalist>
                                     </div>
                                     <div>
                                         <label class="block font-bold text-gray-600 mb-1">Ангийн түвшин</label>
                                         <select id="new-exam-grade" class="w-full p-2.5 border rounded-xl text-sm font-bold bg-white">
-                                            <option value="6">6-р анги</option><option value="7">7-р анги</option><option value="8">8-р анги</option>
-                                            <option value="9">9-р анги</option><option value="10" selected>10-р анги</option><option value="11">11-р анги</option><option value="12">12-р анги</option>
-                                        </select>
+    						<option value="" selected disabled>-- Анги сонгоно уу --</option>
+    						<option value="6">6-р анги</option>
+   			 			<option value="7">7-р анги</option>
+    						<option value="8">8-р анги</option>
+    						<option value="9">9-р анги</option>
+    						<option value="10">10-р анги</option>
+    						<option value="11">11-р анги</option>
+    						<option value="12">12-р анги</option>
+					</select>
                                     </div>
                                     <div>
                                         <label class="block font-bold text-gray-600 mb-1">Огноо</label>
@@ -1176,6 +1182,7 @@ if (sub === 'shared') loadSharedExams();
             document.getElementById('editing-badge').classList.add('hidden');
             document.getElementById('save-exam-btn').textContent = 'Үүлэнд хадгалах & QR үүсгэх';
             document.getElementById('new-exam-title').value = '';
+		const gradeSel = document.getElementById('new-exam-grade'); if (gradeSel) gradeSel.value = '';
             document.getElementById('new-part2-count').value = 0;
             document.getElementById('new-part3-count').value = 0;
             renderPart2Fields();
@@ -1319,7 +1326,8 @@ if (sub === 'shared') loadSharedExams();
             const title = document.getElementById('new-exam-title').value.trim();
             if (!title) return showToast('Шалгалтын нэр оруулна уу', false);
 
-            const gradeLevel = document.getElementById('new-exam-grade')?.value || '10';
+            const gradeLevel = document.getElementById('new-exam-grade')?.value || '';
+		if (!gradeLevel) return showToast('Ангийн түвшингээ сонгоно уу', false);
             const variantCount = parseInt(document.getElementById('new-exam-variants')?.value || '1');
             const optCount = parseInt(document.getElementById('new-part1-opts')?.value || '4');
             const doShuffle = !!document.getElementById('new-exam-shuffle')?.checked;
